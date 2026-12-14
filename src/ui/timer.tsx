@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Icon } from './icons';
 
 let endsAt: number | null = null;
 let duration = 120;
@@ -57,9 +58,9 @@ export function RestTimerBar() {
     <div class={`rest-bar ${done ? 'done' : ''}`} role="timer" aria-live="polite">
       <div class="rest-progress" style={{ width: `${pct}%` }} />
       <button class="icon-btn" onClick={() => adjust(-30)} aria-label="Subtract 30 seconds">−30</button>
-      <div class="rest-time">{done ? 'Rest done ' : 'Rest '}{mmss}</div>
+      <div class="rest-time"><small>{done ? 'Go' : 'Rest'}</small>{mmss}</div>
       <button class="icon-btn" onClick={() => adjust(30)} aria-label="Add 30 seconds">+30</button>
-      <button class="icon-btn" onClick={stopRest} aria-label="Stop timer">✕</button>
+      <button class="icon-btn filled" onClick={stopRest} aria-label="Stop timer"><Icon name="x" size={18} /></button>
     </div>
   );
 }

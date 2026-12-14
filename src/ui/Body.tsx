@@ -6,11 +6,13 @@ import { addDays, daysBetween, fmtDate, isISODate } from '../logic/dates';
 import { fmtNum } from '../logic/validate';
 import { NumField, toast, confirmDialog } from './common';
 import { LineChart } from './Chart';
+import { Icon } from './icons';
 
 export function BodyView() {
   const st = useStore();
   const [w, setW] = useState<number | null>(null);
   const [date, setDate] = useState(st.today);
+  const [showAll, setShowAll] = useState(false);
   const unit = st.settings.bodyweightUnit;
   const entries = st.bodyweight;
   const recent = entries.filter(e => e.date >= addDays(st.today, -89));
@@ -19,6 +21,7 @@ export function BodyView() {
   const slope = trendSlope(entries, st.today);
   const thr = st.settings.weeklyGainThreshold;
   const trim = thr != null && weekly != null && weekly > thr ? mostFlexibleItem(st.settings.diet.items) : undefined;
+  const loggedToday = entries.some(e => e.date === st.today);
 
   const origin = recent[0]?.date ?? st.today;
   const x = (d: string) => daysBetween(origin, d);
@@ -27,53 +30,83 @@ export function BodyView() {
   const trendPts = slope != null && lastMa
     ? [{ x: x(trendStart < origin ? origin : trendStart), y: lastMa.avg - slope * daysBetween(trendStart < origin ? origin : trendStart, lastMa.date) }, { x: x(lastMa.date), y: lastMa.avg }]
     : [];
+  const list = [...entries].reverse();
 
   return (
     <div class="view">
-      <h1>Bodyweight</h1>
-      <div class="card stack">
-        <div class="grid2">
-          <label>Weight ({unit})<NumField kind="bodyweight" value={w} onChange={setW} /></label>
-          <label>Date<input class="text" type="date" value={date} max={st.today} onChange={e => setDate((e.target as HTMLInputElement).value)} /></label>
+      <header>
+        <div class="over">Bodyweight</div>
+        <h1>Weight</h1>
+      </header>
+
+      {entries.length === 0 && (
+        <div class="empty">Log your first weigh-in below. A 7-day average and weekly trend show up here after a few entries.</div>
+      )}
+
+      {entries.length > 0 && <>
+      <div class="row between" style={{ alignItems: 'flex-end' }}>
+        <div>
+          <div class="label">7-day average</div>
+          <div><span class="hero-num num">{lastMa ? fmtNum(lastMa.avg, 1) : '—'}</span><span class="hero-unit">{unit}</span></div>
         </div>
-        <button class="btn primary" disabled={w === null} onClick={async () => {
-          if (w === null || !isISODate(date) || date > st.today) { toast('Check weight and date.'); return; }
-          await putBodyweight({ date, weight: w }); setW(null); toast('Logged.');
-        }}>Log weight</button>
+        <div class="right">
+          <div class="label">Per week</div>
+          <div class="serif num" style={{ fontSize: '1.5rem', color: weekly != null && thr != null && weekly > thr ? 'var(--accent)' : 'var(--text)' }}>
+            {weekly != null ? `${weekly > 0 ? '+' : ''}${fmtNum(weekly, 2)}` : '—'}
+            <span class="muted small"> {weekly != null ? unit : 'need more data'}</span>
+          </div>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="row between">
-          <div><div class="muted small">7-day average</div><b>{lastMa ? `${fmtNum(lastMa.avg, 1)} ${unit}` : '—'}</b></div>
-          <div class="right"><div class="muted small">Trend / week</div><b>{weekly != null ? `${weekly > 0 ? '+' : ''}${fmtNum(weekly, 2)} ${unit}` : 'need more data'}</b></div>
-        </div>
+      <div class="stack tight">
         <LineChart
+          height={190}
           xLabels={d => fmtDate(addDays(origin, d))}
           series={[
-            { points: recent.map(e => ({ x: x(e.date), y: e.weight })), color: 'var(--muted)', dots: true },
-            { points: ma.map(p => ({ x: x(p.date), y: p.avg })), color: 'var(--accent)' },
-            { points: trendPts, color: 'var(--over)', dashed: true }
+            { points: recent.map(e => ({ x: x(e.date), y: e.weight })), color: 'var(--muted)', dots: true, width: 0 },
+            { points: ma.map(p => ({ x: x(p.date), y: p.avg })), color: 'var(--accent)', area: true, width: 2.4 },
+            { points: trendPts, color: 'var(--accent-hi)', dashed: true, width: 1.6 }
           ]}
         />
-        <div class="legend"><span class="sw muted-sw" /> entries <span class="sw accent" /> 7-day avg <span class="sw over" /> trend</div>
+        {recent.length > 0 && <div class="legend"><span><i class="sw line" style={{ background: 'var(--muted)' }} />Entries</span><span><i class="sw accent" />7-day avg</span><span><i class="sw line" style={{ background: 'var(--accent-hi)' }} />Trend</span></div>}
       </div>
+      </>}
 
       {trim && (
-        <div class="banner warn">
-          Gaining about {fmtNum(weekly!, 2)} {unit}/week, above your {thr} {unit} threshold. Consider trimming "{trim.label}" ({trim.kcal} kcal).
+        <div class="notice warn">
+          <Icon name="info" class="icon" />
+          <span>Gaining about {fmtNum(weekly!, 2)} {unit} a week, above your {thr} {unit} threshold. Consider trimming {trim.label} ({trim.kcal} kcal).</span>
         </div>
       )}
 
-      {entries.length > 0 && (
-        <div class="card">
-          <h3>Entries</h3>
-          {[...entries].reverse().slice(0, 30).map(e => (
-            <div class="list-row" key={e.date}>
-              <span>{fmtDate(e.date)}</span>
-              <span>{fmtNum(e.weight, 1)} {unit} <button class="icon-btn" aria-label={`Delete ${e.date}`} onClick={() => confirmDialog('Delete this entry?') && deleteBodyweight(e.date)}>✕</button></span>
-            </div>
-          ))}
+      <section class="section">
+        <span class="label">{loggedToday ? 'Add another entry' : 'Log today'}</span>
+        <div class="panel stack">
+          <div class="grid2">
+            <label class="field">Weight ({unit})<NumField kind="bodyweight" value={w} onChange={setW} placeholder={lastMa ? fmtNum(lastMa.avg, 1) : ''} /></label>
+            <label class="field">Date<input class="text" type="date" value={date} max={st.today} onChange={e => setDate((e.target as HTMLInputElement).value)} /></label>
+          </div>
+          <button class="btn primary block" disabled={w === null} onClick={async () => {
+            if (w === null || !isISODate(date) || date > st.today) { toast('Check weight and date'); return; }
+            await putBodyweight({ date, weight: w }); setW(null); toast('Logged');
+          }}>Log weight</button>
         </div>
+      </section>
+
+      {list.length > 0 && (
+        <section class="section">
+          <span class="label">History</span>
+          <div class="list">
+            {list.slice(0, showAll ? 120 : 7).map(e => (
+              <div class="item" key={e.date} style={{ minHeight: '52px' }}>
+                <span class="item-main"><span class="dim">{fmtDate(e.date)}</span></span>
+                <span class="serif num" style={{ fontSize: '1.1rem' }}>{fmtNum(e.weight, 1)} <span class="muted small">{unit}</span></span>
+                <button class="icon-btn" aria-label={`Delete ${e.date}`} onClick={() => confirmDialog('Delete this entry?') && deleteBodyweight(e.date)}><Icon name="trash" size={18} class="muted" /></button>
+              </div>
+            ))}
+          </div>
+          {list.length > 7 && <button class="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show less' : `Show all ${list.length}`}</button>}
+        </section>
       )}
     </div>
   );

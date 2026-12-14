@@ -6,6 +6,8 @@ import { pushSheet, closeSheet, toast } from './common';
 import { addToSession, summarize } from './Today';
 import { fmtDate } from '../logic/dates';
 import { workingSets } from '../logic/sets';
+import { Icon } from './icons';
+import { Toggle } from './common';
 
 export interface BankOpts {
   mode: 'browse' | 'add' | 'swap';
@@ -15,7 +17,7 @@ export interface BankOpts {
 }
 
 export function openBank(opts: BankOpts) {
-  const title = opts.mode === 'swap' ? 'Swap: pick a replacement' : 'Exercise bank';
+  const title = opts.mode === 'swap' ? 'Pick a replacement' : 'Exercise bank';
   pushSheet(title, () => <BankList {...opts} />);
 }
 
@@ -43,49 +45,61 @@ export function BankList(opts: BankOpts) {
 
   return (
     <div class="stack">
-      <input class="text" type="search" placeholder="Search exercises" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} />
-      <div class="row gap wrap">
-        <select class="select" value={region} onChange={e => setRegion((e.target as HTMLSelectElement).value)} aria-label="Filter by muscle">
+      <div class="search">
+        <Icon name="search" size={18} />
+        <input class="text" type="search" placeholder="Search exercises" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} />
+      </div>
+      <div class="row gap">
+        <select class="select grow" value={region} onChange={e => setRegion((e.target as HTMLSelectElement).value)} aria-label="Filter by muscle">
           <option value="">All muscles</option>
           {groups.map(g => (
-            <optgroup key={g} label={g}>
+            <optgroup key={g} label={g[0].toUpperCase() + g.slice(1)}>
               {regions.filter(r => r.group === g).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
             </optgroup>
           ))}
         </select>
-        <select class="select" value={equip} onChange={e => setEquip((e.target as HTMLSelectElement).value)} aria-label="Filter by equipment">
+        <select class="select grow" value={equip} onChange={e => setEquip((e.target as HTMLSelectElement).value)} aria-label="Filter by equipment">
           <option value="">All equipment</option>
-          {EQUIPMENT.map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}
+          {EQUIPMENT.map(x => <option key={x} value={x}>{label(x)}</option>)}
         </select>
-        <button class={`chip ${favOnly ? 'on' : ''}`} aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>★ Favorites</button>
       </div>
-      {list.length === 0 && <div class="empty">No exercises match.</div>}
-      {list.slice(0, limit).map(ex => (
-        <div class="card bank-item" key={ex.id}>
-          <button class="bank-map" onClick={() => openExerciseDetail(ex.id)} aria-label={`Details for ${ex.name}`}>
-            <MuscleMap small labels={false} fillFor={highlightFill(ex.muscles)} />
-          </button>
-          <div class="bank-info">
-            <div class="row between">
-              <button class="link name" onClick={() => openExerciseDetail(ex.id)}>{ex.name}</button>
-              <button class={`star ${ex.favorite ? 'on' : ''}`} aria-label={ex.favorite ? 'Unfavorite' : 'Favorite'} aria-pressed={!!ex.favorite} onClick={() => toggleFavorite(ex.id)}>★</button>
+      <div class="row between">
+        <span class="label">{list.length} exercises</span>
+        <button class={`pill ${favOnly ? 'on' : ''}`} aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}><Icon name="star" size={14} fill={favOnly} />Favorites</button>
+      </div>
+      <div>
+        {list.length === 0 && <div class="empty">No exercises match.</div>}
+        {list.slice(0, limit).map(ex => (
+          <div class="bank-item" key={ex.id}>
+            <button class="bank-thumb" onClick={() => openExerciseDetail(ex.id)} aria-label={`Details for ${ex.name}`}>
+              <MuscleMap small labels={false} fillFor={highlightFill(ex.muscles)} />
+            </button>
+            <button class="bank-info" onClick={() => openExerciseDetail(ex.id)}>
+              <span class="over small">
+                {label(ex.equipment)}
+                {region && ex.muscles[region] ? ` · ${ex.muscles[region] >= 1 ? 'primary' : 'secondary'}` : ''}
+                {ex.custom ? ' · custom' : ''}{ex.oneOff ? ' · one-off' : ''}
+              </span>
+              <span class="item-title">{ex.name}</span>
+              <span class="muted tiny clamp2">{ex.tip}</span>
+            </button>
+            <div class="bank-actions">
+              {opts.mode === 'swap'
+                ? <button class="btn primary sm" onClick={() => opts.onPick?.(ex)}>Choose</button>
+                : <button class="add-btn" aria-label={`Add ${ex.name} to today`} onClick={() => addToSession(ex, true)}><Icon name="plus" size={20} /></button>}
+              <button class={`icon-btn star ${ex.favorite ? 'on' : ''}`} aria-label={ex.favorite ? 'Unfavorite' : 'Favorite'} aria-pressed={!!ex.favorite} onClick={() => toggleFavorite(ex.id)}>
+                <Icon name="star" size={18} fill={!!ex.favorite} />
+              </button>
             </div>
-            <div class="muted small">
-              {ex.equipment.replace('_', ' ')}
-              {region && ex.muscles[region] ? ` · ${ex.muscles[region] >= 1 ? 'primary' : 'secondary'}` : ''}
-              {ex.custom && ' · custom'}{ex.oneOff && ' · one-off'}
-            </div>
-            <div class="small tip">{ex.tip}</div>
-            {opts.mode === 'swap'
-              ? <button class="btn primary small-btn" onClick={() => opts.onPick?.(ex)}>Choose</button>
-              : <button class="btn small-btn" onClick={() => addToSession(ex, true)}>Add to today</button>}
           </div>
-        </div>
-      ))}
-      {list.length > limit && <button class="btn ghost" onClick={() => setLimit(limit + 25)}>Show more ({list.length - limit})</button>}
+        ))}
+      </div>
+      {list.length > limit && <button class="btn outline" onClick={() => setLimit(limit + 25)}>Show more ({list.length - limit})</button>}
     </div>
   );
 }
+
+function label(x: string) { const t = x.replace('_', ' '); return t[0].toUpperCase() + t.slice(1); }
 
 export function openExerciseDetail(id: string) {
   pushSheet(state.exercises.get(id)?.name ?? 'Exercise', () => {
@@ -97,22 +111,39 @@ export function openExerciseDetail(id: string) {
       .flatMap(s => s.entries.filter(e => e.exerciseId === id && (workingSets(e, ex).length || e.cardio?.done)).map(e => ({ s, e })))
       .sort((a, b) => (a.s.date < b.s.date ? 1 : -1)).slice(0, 6);
     return (
-      <div class="stack">
-        <MuscleMap fillFor={highlightFill(ex.muscles)} />
-        <div class="legend"><span class="sw accent" /> primary <span class="sw accent half" /> secondary</div>
-        {prim.length > 0 && <div><b>Primary:</b> {prim.join(', ')}</div>}
-        {sec.length > 0 && <div><b>Secondary:</b> {sec.join(', ')}</div>}
-        <div class="card tip-card">{ex.tip || 'No tip yet.'}</div>
-        <div class="muted small">{ex.equipment.replace('_', ' ')} · {ex.tracking.replace('_', ' ')} · strain: {ex.strain}</div>
+      <div class="stack" style={{ gap: '18px' }}>
+        <div class="row gap wrap">
+          <span class="badge">{label(ex.equipment)}</span>
+          {ex.tracking === 'assisted_reps' && <span class="badge">Assisted</span>}
+          <span class={`badge ${ex.strain === 'high' ? 'accent' : ''}`}>{label(ex.strain)} strain</span>
+        </div>
+        {Object.keys(ex.muscles).length > 0 && (
+          <div class="stack tight">
+            <MuscleMap fillFor={highlightFill(ex.muscles)} />
+            <div class="legend"><span><i class="sw in" />Primary</span><span><i class="sw soft" />Secondary</span></div>
+          </div>
+        )}
+        <blockquote class="tip-quote">{ex.tip || 'No form tip yet.'}</blockquote>
+        {prim.length > 0 && <div class="stack tight"><span class="label">Primary</span><span class="dim">{prim.join(', ')}</span></div>}
+        {sec.length > 0 && <div class="stack tight"><span class="label">Secondary</span><span class="dim">{sec.join(', ')}</span></div>}
         {history.length > 0 && (
-          <div>
-            <h3>Recent</h3>
-            {history.map(({ s, e }) => <div key={e.uid} class="small">{fmtDate(s.date)} · {s.profile}{e.variant ? ` · ${e.variant}` : ''}: {summarize(e, ex)}</div>)}
+          <div class="stack tight">
+            <span class="label">Recent</span>
+            <div class="list">
+              {history.map(({ s, e }) => (
+                <div class="item" key={e.uid} style={{ minHeight: '48px' }}>
+                  <span class="item-main"><span class="over small">{fmtDate(s.date)} · {s.profile}{e.variant ? ` · ${e.variant}` : ''}</span></span>
+                  <span class="item-side num" style={{ color: 'var(--text-2)' }}>{summarize(e, ex)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
         <div class="row gap">
-          <button class="btn primary grow" onClick={() => addToSession(ex, true)}>Add to today</button>
-          <button class={`btn ${ex.favorite ? 'on' : ''}`} onClick={() => toggleFavorite(ex.id)}>{ex.favorite ? '★ Favorite' : '☆ Favorite'}</button>
+          <button class="btn primary grow" onClick={() => addToSession(ex, true)}><Icon name="plus" size={18} />Add to today</button>
+          <button class={`icon-btn filled star ${ex.favorite ? 'on' : ''}`} style={{ width: '48px', height: '48px' }} aria-label={ex.favorite ? 'Unfavorite' : 'Favorite'} onClick={() => toggleFavorite(ex.id)}>
+            <Icon name="star" fill={!!ex.favorite} />
+          </button>
         </div>
         {ex.custom && <button class="btn ghost" onClick={() => openQuickAdd(ex)}>Edit custom exercise</button>}
       </div>
@@ -149,8 +180,8 @@ function QuickAdd(props: { existing?: Exercise; isEdit: boolean; onSaved?: (ex: 
 
   const save = async (addToday: boolean) => {
     const n = name.trim();
-    if (!n) { toast('Name is required.'); return; }
-    if (tracking !== 'duration_distance' && Object.keys(muscles).length === 0) { toast('Tap at least one muscle region.'); return; }
+    if (!n) { toast('Give it a name'); return; }
+    if (tracking !== 'duration_distance' && Object.keys(muscles).length === 0) { toast('Tap at least one muscle'); return; }
     let newId = ex?.id ?? `custom_${slug(n)}`;
     if (!ex) { let k = 2; while (state.exercises.has(newId)) newId = `custom_${slug(n)}_${k++}`; }
     const out: Exercise = {
@@ -159,20 +190,20 @@ function QuickAdd(props: { existing?: Exercise; isEdit: boolean; onSaved?: (ex: 
     };
     await saveExercise(out);
     props.onSaved?.(out);
-    if (addToday) addToSession(out, true); else toast('Saved.');
+    if (addToday) addToSession(out, true); else toast('Saved');
     props.onDone();
   };
 
   return (
-    <div class="stack">
-      <label>Name<input class="text" value={name} onInput={e => setName((e.target as HTMLInputElement).value)} /></label>
+    <div class="stack" style={{ gap: '16px' }}>
+      <label class="field">Name<input class="text" value={name} placeholder="e.g. Cable Y-Raise" onInput={e => setName((e.target as HTMLInputElement).value)} /></label>
       <div class="grid2">
-        <label>Equipment
+        <label class="field">Equipment
           <select class="select" value={equipment} onChange={e => setEquipment((e.target as HTMLSelectElement).value)}>
-            {EQUIPMENT.map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}
+            {EQUIPMENT.map(x => <option key={x} value={x}>{label(x)}</option>)}
           </select>
         </label>
-        <label>Tracking
+        <label class="field">Tracking
           <select class="select" value={tracking} onChange={e => setTracking((e.target as HTMLSelectElement).value as Tracking)}>
             <option value="weight_reps">Weight × reps</option>
             <option value="bodyweight_reps">Bodyweight reps</option>
@@ -180,28 +211,28 @@ function QuickAdd(props: { existing?: Exercise; isEdit: boolean; onSaved?: (ex: 
             <option value="duration_distance">Duration / distance</option>
           </select>
         </label>
-        <label>Strain
+        <label class="field">Strain
           <select class="select" value={strain} onChange={e => setStrain((e.target as HTMLSelectElement).value as Strain)}>
             <option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option>
           </select>
         </label>
       </div>
       {tracking !== 'duration_distance' && (
-        <>
-          <div class="muted small">Tap regions: once = primary (1.0), twice = secondary (0.5), three times = clear.</div>
+        <div class="stack tight">
+          <span class="label">Muscles worked</span>
+          <span class="muted small">Tap once for primary, twice for secondary, again to clear.</span>
           <MuscleMap fillFor={highlightFill(muscles)} onRegion={tap} selected={sel} />
-          <div class="small">
-            {Object.entries(muscles).map(([r, w]) => <span class="tag" key={r}>{regionById.get(r)?.name ?? r} {w}</span>)}
+          <div class="legend"><span><i class="sw in" />Primary</span><span><i class="sw soft" />Secondary</span></div>
+          <div class="row wrap">
+            {Object.entries(muscles).map(([r, w]) => <span class="tag" key={r}>{regionById.get(r)?.name ?? r} · {w >= 1 ? 'primary' : 'secondary'}</span>)}
           </div>
-        </>
+        </div>
       )}
-      <label>Form tip (optional)<input class="text" value={tip} onInput={e => setTip((e.target as HTMLInputElement).value)} /></label>
-      <label class="toggle-row"><span>One-off<small class="muted block">Kept out of templates; still counts in weekly totals and history.</small></span>
-        <input type="checkbox" checked={oneOff} onChange={e => setOneOff((e.target as HTMLInputElement).checked)} />
-      </label>
+      <label class="field">Form tip (optional)<input class="text" value={tip} onInput={e => setTip((e.target as HTMLInputElement).value)} /></label>
+      <Toggle label="One-off" sub="Kept out of templates; still counts toward weekly totals and history." checked={oneOff} onChange={setOneOff} />
       <div class="row gap">
         {!ex && <button class="btn primary grow" onClick={() => save(true)}>Save & add to today</button>}
-        <button class={`btn grow ${ex ? 'primary' : ''}`} onClick={() => save(false)}>Save</button>
+        <button class={`btn grow ${ex ? 'primary' : 'outline'}`} onClick={() => save(false)}>Save</button>
       </div>
     </div>
   );

@@ -8,15 +8,16 @@ import { DietView } from './ui/Diet';
 import { BodyView } from './ui/Body';
 import { ProgressView } from './ui/Progress';
 import { SettingsView } from './ui/Settings';
+import { Icon, type IconName } from './ui/icons';
 
 type Tab = 'today' | 'map' | 'diet' | 'body' | 'progress' | 'settings';
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'today', label: 'Today', icon: '🏋' },
-  { id: 'map', label: 'Map', icon: '◐' },
-  { id: 'diet', label: 'Diet', icon: '✓' },
-  { id: 'body', label: 'Weight', icon: '⚖' },
-  { id: 'progress', label: 'Progress', icon: '↗' },
-  { id: 'settings', label: 'More', icon: '⚙' }
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'today', label: 'Today', icon: 'dumbbell' },
+  { id: 'map', label: 'Muscles', icon: 'body' },
+  { id: 'diet', label: 'Diet', icon: 'checklist' },
+  { id: 'body', label: 'Weight', icon: 'scale' },
+  { id: 'progress', label: 'Progress', icon: 'chart' },
+  { id: 'settings', label: 'More', icon: 'more' }
 ];
 
 export function App() {
@@ -44,7 +45,7 @@ export function App() {
       <nav class="tabbar">
         {TABS.map(t => (
           <button key={t.id} class={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
-            <span class="tab-icon" aria-hidden="true">{t.icon}</span>
+            <Icon name={t.icon} size={24} stroke={tab === t.id ? 2 : 1.6} />
             <span>{t.label}</span>
           </button>
         ))}

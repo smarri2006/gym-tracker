@@ -1,6 +1,7 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { parseField, fmtNum, type FieldKind } from '../logic/validate';
+import { Icon } from './icons';
 
 // ---------- sheet (modal) stack ----------
 interface SheetDef { id: number; title: string; render: () => VNode | null }
@@ -23,9 +24,10 @@ export function SheetHost() {
       {sheets.map((s, i) => (
         <div class="sheet-backdrop" key={s.id} style={{ zIndex: 50 + i }} onClick={e => { if (e.target === e.currentTarget) closeSheet(s.id); }}>
           <div class="sheet" role="dialog" aria-label={s.title}>
+            <div class="sheet-grab" />
             <div class="sheet-head">
               <h2>{s.title}</h2>
-              <button class="icon-btn" aria-label="Close" onClick={() => closeSheet(s.id)}>✕</button>
+              <button class="icon-btn filled" aria-label="Close" onClick={() => closeSheet(s.id)}><Icon name="x" size={18} /></button>
             </div>
             <div class="sheet-body">{s.render()}</div>
           </div>
@@ -89,9 +91,19 @@ export function NumField(props: {
 
 export function Toggle(props: { checked: boolean; onChange: (v: boolean) => void; label: ComponentChildren; sub?: string }) {
   return (
-    <label class="toggle-row">
-      <span><span>{props.label}</span>{props.sub && <small class="muted block">{props.sub}</small>}</span>
-      <input type="checkbox" role="switch" checked={props.checked} onChange={e => props.onChange((e.target as HTMLInputElement).checked)} />
+    <label class="setting">
+      <span class="setting-text"><span>{props.label}</span>{props.sub && <span class="muted small">{props.sub}</span>}</span>
+      <input class="switch" type="checkbox" role="switch" checked={props.checked} onChange={e => props.onChange((e.target as HTMLInputElement).checked)} />
+    </label>
+  );
+}
+
+/** A settings row: label on the left, control on the right. */
+export function Setting(props: { label: ComponentChildren; sub?: string; children: ComponentChildren }) {
+  return (
+    <label class="setting">
+      <span class="setting-text"><span>{props.label}</span>{props.sub && <span class="muted small">{props.sub}</span>}</span>
+      {props.children}
     </label>
   );
 }

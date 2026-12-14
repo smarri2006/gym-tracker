@@ -6,88 +6,132 @@ import {
 } from '../store';
 import { emptySet, lastEntryFor, newEntry, workingSets } from '../logic/sets';
 import { setFlags, suggestBump } from '../logic/safety';
-import { fmtDate, daysBetween } from '../logic/dates';
+import { fmtDate, daysBetween, parseISODate } from '../logic/dates';
 import { fmtNum } from '../logic/validate';
 import { NumField, pushSheet, closeSheet, popSheet, toast, confirmDialog } from './common';
 import { startRest } from './timer';
 import { openBank, openExerciseDetail, openQuickAdd } from './Bank';
+import { Icon, Ring, type IconName } from './icons';
+
+const SHORT: Record<string, string> = { chest_back: 'C/B', legs: 'Legs', arms_shoulders: 'A/S', cardio: 'Cardio', rest: 'Rest' };
 
 export function TodayView(props: { goSettings: () => void }) {
   const st = useStore();
   const session = todaySession();
   const tpl = st.templates.get(session.dayType);
   const dayName = tpl?.name ?? session.dayType;
-  const scheduled = todayDayType() === seed.cycle[st.cycle.index % seed.cycle.length];
+  const n = seed.cycle.length;
+  const idx = ((st.cycle.index % n) + n) % n;
+  const overridden = todayDayType() !== seed.cycle[idx];
   const isRest = session.dayType === 'rest';
-  const cycleDay = (st.cycle.index % seed.cycle.length) + 1;
 
   const save = (s: Session = session) => saveSession(s);
-
   const backupDue = needsBackupReminder();
   const extrasAvailable = (tpl?.extras ?? []).filter(id => !session.entries.some(e => e.exerciseId === id));
+  const totalSets = session.entries.reduce((a, e) => a + (e.cardio ? 1 : e.sets.length), 0);
+  const doneSets = session.entries.reduce((a, e) => a + (e.cardio ? (e.cardio.done ? 1 : 0) : workingSets(e, st.exercises.get(e.exerciseId)).length), 0);
+  const longDate = parseISODate(st.today).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
     <div class="view">
-      <header class="today-head">
-        <div>
-          <div class="muted small">{fmtDate(st.today)} · cycle day {cycleDay}/8{!scheduled && ' · override'}</div>
+      <header class="page-head">
+        <div class="grow">
+          <div class="over">{longDate}</div>
           <h1>{dayName}</h1>
         </div>
-        <button class="chip" onClick={() => openDayPicker()}>Change day</button>
+        <button class="icon-btn filled" aria-label="Do a different day" onClick={openDayPicker}><Icon name="swap" size={20} /></button>
       </header>
 
-      <div class="row gap wrap">
-        <label class="chip select-chip">
-          <span class="muted">Gym:</span>
-          <select value={session.profile} onChange={e => {
-            const p = (e.target as HTMLSelectElement).value;
-            session.profile = p; void saveSettings({ activeProfile: p }); void save();
-          }}>
-            {st.settings.gymProfiles.map(p => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
-        {session.completed && <span class="badge ok">Completed ✓</span>}
+      <div class="stack tight">
+        <button class="cycle-strip link-reset" onClick={openDayPicker} aria-label="Cycle position, tap to change day">
+          {seed.cycle.map((d, i) => (
+            <span key={i} class={`cs ${i === idx ? 'now' : i < idx ? 'past' : ''}`}>
+              <span class="bar" />{SHORT[d] ?? d}
+            </span>
+          ))}
+        </button>
+        <div class="row between">
+          <span class="over small">Day {idx + 1} of {n}{overridden ? ' · doing a different day' : ''}</span>
+          <label class="pill">
+            <span class="muted">Gym</span>
+            <select value={session.profile} aria-label="Gym profile" onChange={e => {
+              const p = (e.target as HTMLSelectElement).value;
+              session.profile = p; void saveSettings({ activeProfile: p }); void save();
+            }}>
+              {[...new Set([...st.settings.gymProfiles, session.profile])].map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <Icon name="chevronDown" size={14} class="muted" />
+          </label>
+        </div>
       </div>
 
+      {!st.settings.configImported && (
+        <div class="setup-card">
+          <div class="over" style={{ color: 'var(--accent-hi)' }}>Getting started</div>
+          <h3>Make it yours</h3>
+          <div class="dim small">Import your private config to set your targets, diet checklist and gym profiles. It stays on this phone.</div>
+          <button class="btn primary sm" style={{ alignSelf: 'flex-start' }} onClick={props.goSettings}>Set up</button>
+        </div>
+      )}
+
       {backupDue && (
-        <div class="banner">
-          It has been a while since your last backup.
-          <button class="link" onClick={props.goSettings}>Back up now</button>
+        <button class="notice warn link-reset" onClick={props.goSettings}>
+          <Icon name="download" class="icon" />
+          <span class="grow">It's been a while since your last backup. Tap to export.</span>
+          <Icon name="chevronRight" size={18} class="chev" />
+        </button>
+      )}
+
+      {session.completed && (
+        <div class="done-card">
+          <Icon name="check" size={26} class="icon" stroke={2.2} />
+          <div class="grow">
+            <div class="serif" style={{ fontSize: '1.15rem' }}>{isRest ? 'Rest day done' : 'Workout complete'}</div>
+            <div class="muted small">{isRest ? 'Cycle moved on.' : `${doneSets} sets logged. Cycle moved on.`}</div>
+          </div>
+          {!isRest && <button class="btn sm" onClick={() => reopenSession(session)}>Reopen</button>}
         </div>
       )}
 
       {isRest && !session.completed && (
-        <div class="card center">
-          <p>Rest day. Recover, eat, sleep.</p>
-          <button class="btn primary" onClick={() => completeSession(session).then(() => toast('Rest day done. Cycle advanced.'))}>Mark rest day done</button>
+        <div class="panel stack" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 20px' }}>
+          <h2>Rest day</h2>
+          <div class="dim small">Recover, eat well, sleep. Tap below to move the cycle on.</div>
+          <button class="btn primary" onClick={() => completeSession(session).then(() => toast('Rest day done'))}>Mark rest day done</button>
         </div>
       )}
 
-      <EntryList session={session} onChange={() => save()} />
+      {!isRest && (
+        <section class="section">
+          <div class="row between">
+            <span class="label">{session.entries.length} exercises</span>
+            <span class="tiny muted num">{doneSets} / {totalSets} sets</span>
+          </div>
+          <EntryList session={session} onChange={() => save()} />
+        </section>
+      )}
 
       {!isRest && (
         <div class="stack">
           {extrasAvailable.length > 0 && (
-            <div>
-              <div class="muted small">Suggested extras</div>
-              <div class="row gap wrap">
+            <div class="stack tight">
+              <span class="label">Suggested extras</span>
+              <div class="chips">
                 {extrasAvailable.map(id => {
                   const ex = st.exercises.get(id); if (!ex) return null;
-                  return <button key={id} class="chip" onClick={() => addToSession(ex, true)}>+ {ex.name}</button>;
+                  return <button key={id} class="pill" onClick={() => addToSession(ex, true)}><Icon name="plus" size={15} class="accent" />{ex.name}</button>;
                 })}
               </div>
             </div>
           )}
           <div class="row gap">
-            <button class="btn grow" onClick={() => openBank({ mode: 'add' })}>+ Add from bank</button>
-            <button class="btn grow" onClick={() => openQuickAdd()}>Quick add</button>
+            <button class="btn outline grow" onClick={() => openBank({ mode: 'add' })}><Icon name="search" size={18} />Exercise bank</button>
+            <button class="btn outline grow" onClick={() => openQuickAdd()}><Icon name="plus" size={18} />New exercise</button>
           </div>
-          <div class="row gap">
-            <button class="btn ghost small-btn" onClick={() => saveOrderAsTemplate(session)}>Save order as template</button>
-          </div>
-          {session.completed
-            ? <button class="btn" onClick={() => reopenSession(session)}>Reopen workout</button>
-            : <button class="btn primary big" disabled={!hasLoggedWork(session)} onClick={() => finish(session)}>Finish workout</button>}
+          {!session.completed && (
+            <button class="btn primary big block" disabled={!hasLoggedWork(session)} onClick={() => finish(session)}>Finish workout</button>
+          )}
+          <button class="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => saveOrderAsTemplate(session)}>Save this order as the {dayName} template</button>
         </div>
       )}
     </div>
@@ -108,7 +152,7 @@ async function finish(s: Session) {
   const undone = s.entries.reduce((a, e) => a + e.sets.filter(x => !x.done && (x.weight !== null || x.reps !== null)).length, 0);
   if (undone && !confirmDialog(`${undone} filled set(s) are not ticked and will not count. Finish anyway?`)) return;
   await completeSession(s);
-  toast('Workout saved. Cycle advanced.');
+  toast('Workout saved');
 }
 
 async function saveOrderAsTemplate(s: Session) {
@@ -117,7 +161,7 @@ async function saveOrderAsTemplate(s: Session) {
   const main = ids.slice(0, 8);
   const extras = [...ids.slice(8), ...t.extras.filter(id => !ids.includes(id))].slice(0, 4);
   await saveTemplate({ ...t, main, extras });
-  toast('Template updated.');
+  toast('Template updated');
 }
 
 export function addToSession(ex: Exercise, extra = true) {
@@ -128,22 +172,29 @@ export function addToSession(ex: Exercise, extra = true) {
 }
 
 function openDayPicker() {
-  const id = pushSheet('Do this day instead', () => {
+  const id = pushSheet('Choose a day', () => {
     const current = todayDayType();
     const scheduled = seed.cycle[state.cycle.index % seed.cycle.length];
     return (
-      <div class="stack">
-        {Object.keys(seed.dayTypes).map(dt => (
-          <button key={dt} class={`btn ${dt === current ? 'primary' : ''}`} onClick={async () => {
-            const s = state.sessions.get(state.today);
-            if (s && hasLoggedWork(s) && s.dayType !== dt && !confirmDialog('You already logged sets today. Switch anyway? Logged sets stay in history.')) return;
-            if (s && hasLoggedWork(s)) { s.dayType = dt; await saveSession(s); }
-            await setOverride(dt === scheduled ? null : dt);
-            closeSheet(id);
-          }}>
-            {state.templates.get(dt)?.name ?? dt}{dt === scheduled ? ' (scheduled)' : ''}
-          </button>
-        ))}
+      <div class="list">
+        {Object.keys(seed.dayTypes).map(dt => {
+          const t = state.templates.get(dt);
+          return (
+            <button key={dt} class="item" onClick={async () => {
+              const s = state.sessions.get(state.today);
+              if (s && hasLoggedWork(s) && s.dayType !== dt && !confirmDialog('You already logged sets today. Switch anyway? Logged sets stay in history.')) return;
+              if (s && hasLoggedWork(s)) { s.dayType = dt; await saveSession(s); }
+              await setOverride(dt === scheduled ? null : dt);
+              closeSheet(id);
+            }}>
+              <span class="item-main">
+                <span class="over small">{dt === scheduled ? 'Scheduled today' : `${t?.main.length ?? 0} exercises`}</span>
+                <span class="item-title" style={dt === current ? { color: 'var(--accent)' } : undefined}>{t?.name ?? dt}</span>
+              </span>
+              {dt === current && <Icon name="check" class="accent" />}
+            </button>
+          );
+        })}
       </div>
     );
   });
@@ -183,7 +234,7 @@ function EntryList(props: { session: Session; onChange: () => void }) {
   };
 
   return (
-    <div class="entry-list" ref={listRef}>
+    <div ref={listRef}>
       {props.session.entries.map((entry, i) => (
         <ExerciseCard
           key={entry.uid} entry={entry} session={props.session} index={i} dragging={dragging === i}
@@ -204,43 +255,52 @@ function ExerciseCard(props: {
   const { entry, session } = props;
   const ex = st.exercises.get(entry.exerciseId);
   const cues = st.settings.safetyCues;
-  const doneCount = ex ? workingSets(entry, ex).length : 0;
-  const allDone = entry.cardio ? entry.cardio.done : entry.sets.length > 0 && entry.sets.every(s => s.done);
+  const isCardio = ex?.tracking === 'duration_distance';
+  const doneCount = ex ? (isCardio ? (entry.cardio?.done ? 1 : 0) : workingSets(entry, ex).length) : 0;
+  const total = isCardio ? 1 : entry.sets.length;
+  const allDone = total > 0 && doneCount >= total;
   const [open, setOpen] = useState(!allDone && props.index === firstOpenIndex(session));
-  if (!ex) return <div class="card">Unknown exercise ({entry.exerciseId})</div>;
+  if (!ex) return <div class="ex"><div class="ex-head muted">Unknown exercise ({entry.exerciseId})</div></div>;
 
   const last = lastEntryFor([...st.sessions.values()], ex.id, session.profile, session.date, entry.variant, st.exercises);
   const highStrain = cues.enabled && ex.strain === 'high';
   const bump = suggestBump(entry.sets, ex, cues);
+  const meta = [`${props.index + 1}`, entry.variant, entry.extra ? 'extra' : null].filter(Boolean).join(' · ');
 
   return (
-    <div class={`card ex-card ${props.dragging ? 'dragging' : ''} ${allDone ? 'is-done' : ''}`}>
+    <div class={`ex ${open ? 'open' : ''} ${props.dragging ? 'dragging' : ''} ${allDone ? 'done' : ''}`}>
       <div class="ex-head">
-        <span class="drag-handle" aria-label="Drag to reorder" {...props.handle}>⋮⋮</span>
+        <span class="drag-handle" aria-label="Drag to reorder" {...props.handle}><Icon name="grip" size={18} /></span>
         <button class="ex-title" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <span class="name">{ex.name}</span>
-          <span class="muted small">
-            {entry.variant && <span class="tag">{entry.variant}</span>}
-            {ex.tracking === 'duration_distance'
-              ? (entry.cardio?.done ? ' done' : '')
-              : ` ${doneCount}/${entry.sets.length} sets`}
-            {entry.extra && ' · extra'}
-          </span>
+          <span class="over small">{meta}{highStrain && <span class="badge accent" style={{ marginLeft: '8px', fontStyle: 'normal' }}>High strain</span>}</span>
+          <span class="item-title">{ex.name}</span>
+          {!open && last && !allDone && <span class="last-line">Last: <b>{summarize(last, ex)}</b></span>}
         </button>
-        {highStrain && <span class="badge warn">High strain</span>}
-        <button class="icon-btn" aria-label={`Options for ${ex.name}`} onClick={() => openEntryMenu(session, entry, ex)}>⋯</button>
+        <button class="link-reset" onClick={() => setOpen(!open)} aria-label={`${doneCount} of ${total} done`}>
+          {allDone
+            ? <span class="tick on" style={{ width: '34px', height: '34px' }}><Icon name="check" size={18} stroke={2.4} /></span>
+            : <Ring value={total ? doneCount / total : 0} size={34}>
+                <text x="17" y="21" text-anchor="middle" font-size="11" fill="var(--text-2)" font-family="var(--sans)" font-weight="600">{doneCount}/{total}</text>
+              </Ring>}
+        </button>
+        <button class="icon-btn" aria-label={`Options for ${ex.name}`} onClick={() => openEntryMenu(session, entry, ex)}><Icon name="dots" /></button>
       </div>
 
       {open && (
         <div class="ex-body">
-          {cues.enabled && cues.breathingReminder && ex.tracking !== 'duration_distance' && (
-            <div class="cue">Breathe out through the effort; don't hold your breath.</div>
+          {cues.enabled && cues.breathingReminder && !isCardio && (
+            <div class="cue"><Icon name="wind" size={18} class="icon" />Breathe out through the effort; don't hold your breath.</div>
           )}
-          {ex.tracking === 'duration_distance'
+          {isCardio
             ? <CardioForm entry={entry} last={last} onChange={props.onChange} />
             : <SetsForm entry={entry} ex={ex} last={last} onChange={props.onChange} />}
-          {bump && <div class="cue good">All sets hit {cues.repCap} reps. Try a small weight bump next time.</div>}
-          {last && <div class="muted small">Last ({fmtDate(sessionDateOf(last))}): {summarize(last, ex)}</div>}
+          {bump && <div class="cue good"><Icon name="arrowUp" size={18} class="icon" />Every set hit {cues.repCap} reps. Try a small weight bump next time.</div>}
+          <div class="row between">
+            {last
+              ? <span class="last-line">Last time · {fmtDate(sessionDateOf(last))}: <b>{summarize(last, ex)}</b></span>
+              : <span class="last-line">First time at {session.profile}</span>}
+            <button class="link small" onClick={() => openExerciseDetail(ex.id)}>Form tip</button>
+          </div>
         </div>
       )}
     </div>
@@ -259,16 +319,16 @@ function sessionDateOf(entry: Entry): string {
 export function summarize(e: Entry, ex: Exercise | undefined): string {
   if (e.cardio) {
     const c = e.cardio;
-    return [c.minutes != null && `${fmtNum(c.minutes)} min`, c.distance != null && `${fmtNum(c.distance, 2)} ${state.settings.distanceUnit}`, c.avgHr != null && `${c.avgHr} bpm`].filter(Boolean).join(', ');
+    return [c.minutes != null && `${fmtNum(c.minutes)} min`, c.distance != null && `${fmtNum(c.distance, 2)} ${state.settings.distanceUnit}`, c.avgHr != null && `${c.avgHr} bpm`].filter(Boolean).join(' · ');
   }
-  return workingSets(e, ex).map(s => (s.weight != null ? `${fmtNum(s.weight)}×${s.reps}` : `${s.reps} reps`)).join(', ');
+  return workingSets(e, ex).map(s => (s.weight != null ? `${fmtNum(s.weight)}×${s.reps}` : `${s.reps} reps`)).join('  ');
 }
 
 function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onChange: () => void }) {
   const { entry, ex, last } = props;
   const cues = state.settings.safetyCues;
   const unit = state.settings.weightUnit;
-  const weightLabel = ex.tracking === 'assisted_reps' ? `Assist ${unit}` : ex.tracking === 'bodyweight_reps' ? `+${unit}` : unit;
+  const weightLabel = ex.tracking === 'assisted_reps' ? `Assist` : ex.tracking === 'bodyweight_reps' ? `+${unit}` : unit;
   const lastSets = last ? workingSets(last, ex) : [];
 
   const tick = (i: number) => {
@@ -279,7 +339,7 @@ function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onCha
     if (s.reps === null && ref?.reps != null) s.reps = ref.reps;
     const candidate: SetRow = { ...s, done: true };
     if (!workingSets({ ...entry, sets: [candidate] }, ex).length) {
-      toast(ex.tracking === 'weight_reps' ? 'Enter weight and reps first.' : 'Enter reps first.');
+      toast(ex.tracking === 'weight_reps' ? 'Enter weight and reps first' : 'Enter reps first');
       props.onChange();
       return;
     }
@@ -291,16 +351,16 @@ function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onCha
   return (
     <div class="sets">
       <div class="set-row head">
-        <span>Set</span><span>{weightLabel}</span><span>Reps</span><span>RIR</span><span />
+        <span /><span>{weightLabel}</span><span>Reps</span><span>RIR</span><span />
       </div>
       {entry.warmup && ex.tracking !== 'bodyweight_reps' && (
         <div class="set-row warm">
-          <span class="muted">W</span>
-          <NumField kind="weight" value={entry.warmup.weight} ariaLabel="Warmup weight" placeholder={fmtNum(last?.warmup?.weight) || '—'}
+          <span class="idx">w</span>
+          <NumField kind="weight" value={entry.warmup.weight} ariaLabel="Warmup weight" placeholder={fmtNum(last?.warmup?.weight) || 'warmup'}
             onChange={n => { entry.warmup!.weight = n; props.onChange(); }} />
           <NumField kind="reps" value={entry.warmup.reps} ariaLabel="Warmup reps" placeholder="—"
             onChange={n => { entry.warmup!.reps = n; props.onChange(); }} />
-          <span class="muted small">warmup</span><span />
+          <span /><span />
         </div>
       )}
       {entry.sets.map((s, i) => {
@@ -308,26 +368,28 @@ function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onCha
         const ref = lastSets[i] ?? lastSets[lastSets.length - 1];
         return (
           <div class={`set-row ${s.done ? 'done' : ''}`} key={i}>
-            <span>{i + 1}</span>
+            <span class="idx">{i + 1}</span>
             <NumField kind="weight" value={s.weight} ariaLabel={`Set ${i + 1} weight`} placeholder={fmtNum(ref?.weight) || (ex.tracking === 'bodyweight_reps' ? '0' : '')}
               onChange={n => { s.weight = n; props.onChange(); }} />
             <NumField kind="reps" value={s.reps} ariaLabel={`Set ${i + 1} reps`} placeholder={ref?.reps != null ? String(ref.reps) : ''} flag={f.overCap}
               onChange={n => { s.reps = n; props.onChange(); }} />
-            <NumField kind="rir" value={s.rir} ariaLabel={`Set ${i + 1} reps in reserve`} placeholder="0-3" flag={f.rirZero}
+            <NumField kind="rir" value={s.rir} ariaLabel={`Set ${i + 1} reps in reserve`} placeholder="–" flag={f.rirZero}
               onChange={n => { s.rir = n; props.onChange(); }} />
-            <button class={`tick ${s.done ? 'on' : ''}`} aria-label={s.done ? `Untick set ${i + 1}` : `Tick set ${i + 1}`} aria-pressed={s.done} onClick={() => tick(i)}>✓</button>
+            <button class={`tick ${s.done ? 'on' : ''}`} aria-label={s.done ? `Untick set ${i + 1}` : `Tick set ${i + 1}`} aria-pressed={s.done} onClick={() => tick(i)}>
+              <Icon name="check" size={20} stroke={2.4} />
+            </button>
             {(f.overCap || f.rirZero) && (
               <div class="flag-note">
-                {f.overCap && `Above ${cues.repCap}-rep cap. `}{f.rirZero && 'RIR 0: leave a rep in the tank.'}
+                {f.overCap && `Above your ${cues.repCap}-rep cap. `}{f.rirZero && 'RIR 0: leave a rep in the tank.'}
               </div>
             )}
           </div>
         );
       })}
-      <div class="row gap">
-        <button class="btn ghost small-btn" onClick={() => { entry.sets.push(emptySet()); props.onChange(); }}>+ Set</button>
+      <div class="row gap" style={{ paddingLeft: '32px' }}>
+        <button class="btn ghost sm" onClick={() => { entry.sets.push(emptySet()); props.onChange(); }}><Icon name="plus" size={16} />Add set</button>
         {entry.sets.length > 1 && !entry.sets[entry.sets.length - 1].done && (
-          <button class="btn ghost small-btn" onClick={() => { entry.sets.pop(); props.onChange(); }}>− Set</button>
+          <button class="btn ghost sm" style={{ color: 'var(--muted)' }} onClick={() => { entry.sets.pop(); props.onChange(); }}>Remove last</button>
         )}
       </div>
     </div>
@@ -341,37 +403,47 @@ function CardioForm(props: { entry: Entry; last: Entry | null; onChange: () => v
   return (
     <div class="stack">
       <div class="grid2">
-        <label>Minutes<NumField kind="minutes" value={c.minutes} placeholder={fmtNum(lc?.minutes)} onChange={n => set({ minutes: n })} /></label>
-        <label>Distance ({state.settings.distanceUnit})<NumField kind="distance" value={c.distance} placeholder={fmtNum(lc?.distance, 2)} onChange={n => set({ distance: n })} /></label>
-        <label>Avg HR (optional)<NumField kind="hr" value={c.avgHr} placeholder="bpm" onChange={n => set({ avgHr: n })} /></label>
-        <div>
-          <div class="small">Could talk in full sentences?</div>
+        <label class="field">Minutes<NumField kind="minutes" value={c.minutes} placeholder={fmtNum(lc?.minutes)} onChange={n => set({ minutes: n })} /></label>
+        <label class="field">Distance ({state.settings.distanceUnit})<NumField kind="distance" value={c.distance} placeholder={fmtNum(lc?.distance, 2)} onChange={n => set({ distance: n })} /></label>
+        <label class="field">Avg heart rate<NumField kind="hr" value={c.avgHr} placeholder="optional" onChange={n => set({ avgHr: n })} /></label>
+        <div class="field">Could talk in full sentences?
           <div class="seg">
             <button class={c.talk === true ? 'on' : ''} onClick={() => set({ talk: c.talk === true ? null : true })}>Yes</button>
             <button class={c.talk === false ? 'on' : ''} onClick={() => set({ talk: c.talk === false ? null : false })}>No</button>
           </div>
         </div>
       </div>
-      <button class={`btn ${c.done ? '' : 'primary'}`} onClick={() => {
-        if (!c.done && c.minutes === null) { toast('Enter minutes first.'); return; }
+      <button class={`btn block ${c.done ? 'outline' : 'primary'}`} onClick={() => {
+        if (!c.done && c.minutes === null) { toast('Enter minutes first'); return; }
         set({ done: !c.done });
-      }}>{c.done ? 'Undo done' : 'Mark done'}</button>
+        if (!c.done) return;
+      }}>{c.done ? 'Undo' : 'Mark done'}</button>
     </div>
   );
 }
 
 // ---------- per-entry menu ----------
+function MenuRow(props: { icon: IconName; label: string; sub?: string; danger?: boolean; onClick: () => void }) {
+  return (
+    <button class="item" onClick={props.onClick} style={props.danger ? { color: 'var(--danger)' } : undefined}>
+      <Icon name={props.icon} class={props.danger ? '' : 'accent'} />
+      <span class="item-main"><span class="item-title" style={{ fontSize: '1.05rem' }}>{props.label}</span>{props.sub && <span class="muted small">{props.sub}</span>}</span>
+      {!props.danger && <Icon name="chevronRight" size={18} class="chev" />}
+    </button>
+  );
+}
+
 function openEntryMenu(session: Session, entry: Entry, ex: Exercise) {
   const id = pushSheet(ex.name, () => (
-    <div class="stack">
-      <button class="btn" onClick={() => { closeSheet(id); openSwap(session, entry, ex); }}>Swap…</button>
-      <button class="btn" onClick={() => { closeSheet(id); openExerciseDetail(ex.id); }}>Form tip & muscles</button>
-      <button class="btn" onClick={() => { closeSheet(id); openVariant(session, entry); }}>Variant tag{entry.variant ? `: ${entry.variant}` : ''}</button>
-      <button class="btn danger" onClick={() => {
+    <div class="list">
+      <MenuRow icon="swap" label="Swap exercise" sub="Same muscle, today only or permanently" onClick={() => { closeSheet(id); openSwap(session, entry, ex); }} />
+      <MenuRow icon="body" label="Form tip & muscles" onClick={() => { closeSheet(id); openExerciseDetail(ex.id); }} />
+      <MenuRow icon="file" label="Variant tag" sub={entry.variant ? entry.variant : 'e.g. dumbbell vs machine'} onClick={() => { closeSheet(id); openVariant(session, entry); }} />
+      <MenuRow icon="trash" label="Remove from today" danger onClick={() => {
         if (entry.sets.some(s => s.done) && !confirmDialog('This removes the logged sets for this exercise today. Continue?')) return;
         session.entries = session.entries.filter(e => e !== entry);
         void saveSession(session); closeSheet(id);
-      }}>Remove from today</button>
+      }} />
     </div>
   ));
 }
@@ -382,10 +454,10 @@ function openVariant(session: Session, entry: Entry) {
   let text = entry.variant ?? '';
   const id = pushSheet('Variant tag', () => (
     <div class="stack">
-      <p class="muted small">History and prefills only compare sessions with the same tag.</p>
-      <input class="text" value={text} placeholder="e.g. dumbbell" onInput={e => { text = (e.target as HTMLInputElement).value; }} />
+      <p class="dim small" style={{ margin: 0 }}>History and prefills only compare sessions with the same tag.</p>
+      <input class="text" value={text} placeholder="Custom tag" onInput={e => { text = (e.target as HTMLInputElement).value; }} />
       <div class="row gap wrap">
-        {[...known].map(k => <button key={k} class="chip" onClick={() => { entry.variant = k; void saveSession(session); closeSheet(id); }}>{k}</button>)}
+        {[...known].map(k => <button key={k} class={`pill ${entry.variant === k ? 'on' : ''}`} onClick={() => { entry.variant = k; void saveSession(session); closeSheet(id); }}>{k}</button>)}
       </div>
       <div class="row gap">
         <button class="btn primary grow" onClick={() => { entry.variant = text.trim() || undefined; void saveSession(session); closeSheet(id); }}>Save</button>
@@ -400,11 +472,11 @@ function openSwap(session: Session, entry: Entry, ex: Exercise) {
   openBank({
     mode: 'swap', region: primary ?? null, excludeId: ex.id,
     onPick: picked => {
-      const id = pushSheet(`Swap to ${picked.name}`, () => (
+      const id = pushSheet(`Swap in ${picked.name}`, () => (
         <div class="stack">
-          <p class="muted small">Past history stays with {ex.name}; new sets log under {picked.name}.</p>
-          <button class="btn primary" onClick={() => { doSwap(session, entry, picked, false); closeSheet(id); popSheet(); }}>Just today</button>
-          <button class="btn" onClick={() => { doSwap(session, entry, picked, true); closeSheet(id); popSheet(); }}>Make permanent</button>
+          <p class="dim small" style={{ margin: 0 }}>{ex.name} keeps its history. New sets log under {picked.name}.</p>
+          <button class="btn primary block" onClick={() => { doSwap(session, entry, picked, false); closeSheet(id); popSheet(); }}>Just today</button>
+          <button class="btn outline block" onClick={() => { doSwap(session, entry, picked, true); closeSheet(id); popSheet(); }}>Make permanent</button>
         </div>
       ));
     }
@@ -425,5 +497,5 @@ function doSwap(session: Session, entry: Entry, picked: Exercise, permanent: boo
       void saveTemplate({ ...t, main: inTpl ? swapIn(t.main) : [...t.main, picked.id], extras: swapIn(t.extras).filter(id => id !== picked.id || !t.main.includes(picked.id)) });
     }
   }
-  toast(permanent ? `Swapped in ${picked.name} (template updated)` : `Swapped in ${picked.name} for today`);
+  toast(permanent ? `${picked.name} is now in the template` : `Swapped in ${picked.name}`);
 }

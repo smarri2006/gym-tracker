@@ -1,8 +1,8 @@
-// Generates simple app icons (dumbbell on dark background) as PNGs with no dependencies.
+// Generates simple app icons (orange dumbbell on black) as PNGs with no dependencies.
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
-const BG = [17, 20, 24], FG = [79, 157, 255];
+const BG = [0, 0, 0], FG = [240, 124, 0];
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = buf => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const chunk = (type, data) => {
@@ -13,11 +13,15 @@ const chunk = (type, data) => {
 };
 
 function inside(u, v) {
-  // u, v in [0,1]; dumbbell made of rectangles, centered.
-  const r = (x0, y0, x1, y1) => u >= x0 && u <= x1 && v >= y0 && v <= y1;
-  return r(0.30, 0.47, 0.70, 0.53) ||           // bar
-    r(0.22, 0.32, 0.30, 0.68) || r(0.70, 0.32, 0.78, 0.68) || // inner plates
-    r(0.15, 0.38, 0.22, 0.62) || r(0.78, 0.38, 0.85, 0.62);   // outer plates
+  // u, v in [0,1]; dumbbell made of rounded rectangles, centered.
+  const r = (x0, y0, x1, y1, rad) => {
+    if (u < x0 || u > x1 || v < y0 || v > y1) return false;
+    const cx = Math.min(Math.max(u, x0 + rad), x1 - rad), cy = Math.min(Math.max(v, y0 + rad), y1 - rad);
+    return (u - cx) ** 2 + (v - cy) ** 2 <= rad * rad;
+  };
+  return r(0.30, 0.475, 0.70, 0.525, 0.012) ||                                    // bar
+    r(0.235, 0.31, 0.305, 0.69, 0.03) || r(0.695, 0.31, 0.765, 0.69, 0.03) ||   // inner plates
+    r(0.165, 0.385, 0.225, 0.615, 0.025) || r(0.775, 0.385, 0.835, 0.615, 0.025); // outer plates
 }
 
 function png(size) {

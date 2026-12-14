@@ -1,8 +1,13 @@
-export interface Series { points: { x: number; y: number }[]; color: string; dashed?: boolean; dots?: boolean; label?: string }
+import { useState } from 'preact/hooks';
+
+export interface Series { points: { x: number; y: number }[]; color: string; dashed?: boolean; dots?: boolean; area?: boolean; width?: number; label?: string }
+
+let chartSeq = 0;
 
 /** Minimal responsive line chart. x values are numeric (e.g. day index). */
 export function LineChart(props: { series: Series[]; xLabels?: (x: number) => string; yUnit?: string; height?: number }) {
-  const W = 340, H = props.height ?? 180, P = { l: 36, r: 8, t: 10, b: 22 };
+  const [uid] = useState(() => `ch${++chartSeq}`);
+  const W = 340, H = props.height ?? 180, P = { l: 34, r: 6, t: 10, b: 22 };
   const all = props.series.flatMap(s => s.points);
   if (all.length === 0) return <div class="empty">No data yet.</div>;
   let x0 = Math.min(...all.map(p => p.x)), x1 = Math.max(...all.map(p => p.x));
@@ -18,19 +23,33 @@ export function LineChart(props: { series: Series[]; xLabels?: (x: number) => st
       {ticks.map(t => (
         <g key={t}>
           <line x1={P.l} x2={W - P.r} y1={sy(t)} y2={sy(t)} class="grid" />
-          <text x={P.l - 4} y={sy(t) + 3} text-anchor="end" class="axis">{Math.round(t * 10) / 10}</text>
+          <text x={P.l - 6} y={sy(t) + 3} text-anchor="end" class="axis">{Math.round(t * 10) / 10}</text>
         </g>
       ))}
       {props.xLabels && [x0, x1].map((x, i) => (
         <text key={i} x={sx(x)} y={H - 6} text-anchor={i ? 'end' : 'start'} class="axis">{props.xLabels!(x)}</text>
       ))}
-      {props.series.map((s, i) => (
-        <g key={i}>
-          <polyline fill="none" stroke={s.color} stroke-width="2" stroke-dasharray={s.dashed ? '5 4' : undefined}
-            points={s.points.map(p => `${sx(p.x)},${sy(p.y)}`).join(' ')} />
-          {s.dots && s.points.map((p, k) => <circle key={k} cx={sx(p.x)} cy={sy(p.y)} r="3" fill={s.color} />)}
-        </g>
-      ))}
+      {props.series.map((s, i) => {
+        const pts = s.points.map(p => `${sx(p.x)},${sy(p.y)}`);
+        return (
+          <g key={i}>
+            {s.area && s.points.length > 1 && (
+              <>
+                <defs>
+                  <linearGradient id={`${uid}-a${i}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color={s.color} stop-opacity="0.28" />
+                    <stop offset="1" stop-color={s.color} stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <polygon fill={`url(#${uid}-a${i})`} points={`${sx(s.points[0].x)},${H - P.b} ${pts.join(' ')} ${sx(s.points[s.points.length - 1].x)},${H - P.b}`} />
+              </>
+            )}
+            <polyline fill="none" stroke={s.color} stroke-width={s.width ?? 2} stroke-linecap="round" stroke-linejoin="round" stroke-dasharray={s.dashed ? '4 5' : undefined}
+              points={pts.join(' ')} />
+            {s.dots && s.points.map((p, k) => <circle key={k} cx={sx(p.x)} cy={sy(p.y)} r="2.6" fill={s.color} stroke="var(--bg)" stroke-width="1" />)}
+          </g>
+        );
+      })}
     </svg>
   );
 }

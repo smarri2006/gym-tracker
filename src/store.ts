@@ -39,7 +39,13 @@ let version = 0;
 export function notify() { version++; listeners.forEach(l => l()); }
 export function useStore(): State {
   const [, set] = useState(0);
-  useEffect(() => { const l = () => set(version); listeners.add(l); return () => { listeners.delete(l); }; }, []);
+  const seen = version;
+  useEffect(() => {
+    const l = () => set(version);
+    listeners.add(l);
+    if (version !== seen) set(version); // changed between render and subscribe
+    return () => { listeners.delete(l); };
+  }, []);
   return state;
 }
 

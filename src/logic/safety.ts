@@ -1,0 +1,20 @@
+import type { Exercise, SafetyCues, SetRow } from '../types';
+import { isWorkingSet } from './sets';
+
+export interface SetFlags { overCap: boolean; rirZero: boolean }
+
+export function setFlags(set: SetRow, cues: SafetyCues): SetFlags {
+  if (!cues.enabled) return { overCap: false, rirZero: false };
+  return {
+    overCap: set.reps !== null && set.reps > cues.repCap,
+    rirZero: cues.flagRirZero && set.rir === 0
+  };
+}
+
+/** True when safety cues are on, bump suggestions are on, and every working set reached the rep cap. */
+export function suggestBump(sets: SetRow[], ex: Exercise | undefined, cues: SafetyCues): boolean {
+  if (!cues.enabled || !cues.suggestWeightBumpWhenAllSetsHitCap) return false;
+  if (ex?.tracking === 'duration_distance') return false;
+  const ws = sets.filter(s => isWorkingSet(s, ex));
+  return ws.length > 0 && ws.length === sets.length && ws.every(s => (s.reps ?? 0) >= cues.repCap);
+}

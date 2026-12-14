@@ -1,1 +1,51 @@
-# gym-tracker
+# Gym + Diet Tracker
+
+A phone-first, offline-first Progressive Web App for logging workouts, ticking off a daily diet
+checklist, and seeing weekly muscle coverage on a front/back body map.
+
+- Static site on GitHub Pages. No backend, no accounts, no analytics.
+- All data lives in IndexedDB on your device. Export a JSON backup from **More → Backup**.
+- Works fully offline after the first load. Install with Safari's **Share → Add to Home Screen**.
+
+## Personal setup (stays on your phone)
+
+This repo holds only generic data (`data/seed.json`: exercises, muscle regions, day templates,
+default set ranges). Your own targets, checklist, gym profiles and import rules go in a private
+`my-config.json` that you import in **More → Setup → Import config**. See
+`data/sample-config.json` for the shape (all sample values are fake).
+
+`my-config.json`, `*.xlsx`, `*.csv` and `backups/` are gitignored. Never commit them.
+
+## Features
+
+- **Today**: 8-day cycle (chest/back, legs, arms/shoulders, cardio, ×2 minus cardio, rest) that
+  advances when you finish a workout; "Change day" to do another day instead. Working sets with
+  weight, reps, RIR (0-3), optional warmup, prefills from the last session in the same gym profile
+  and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set.
+- **Swap / bank / quick add**: swap opens the bank pre-filtered to the same muscle, just today or
+  permanent. Custom exercises map muscles by tapping the body map (tap once = primary 1.0,
+  twice = secondary 0.5). History is keyed by exercise id, so swaps never lose history.
+- **Muscle map**: score per region = Σ working sets × muscle weight over the last 8 days.
+  Under / in range / over colouring against editable ranges, gap alerts with swap suggestions.
+- **Cardio**: minutes, distance, optional average HR and a talk-test yes/no.
+- **Safety cues** (toggle): rep-cap and RIR 0 flags, breathing reminder, high-strain badge,
+  weight-bump hint when every set hits the cap.
+- **Diet**: checklist grouped by meal, running calories/protein, free entries, supplements,
+  per-sitting caps, water counter, day history and a streak.
+- **Bodyweight**: log, 7-day average, trend line, weekly-gain alert.
+- **Progress**: top-set weight and volume per exercise, per-profile filter, muscle volume per cycle.
+- **xlsx import** of an old tracker: map sheets to day types, review names, preview, idempotent commit.
+
+## Development
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # Vitest logic tests (scoring, import, validation, diet, cycle)
+npm run build      # type-check + production build into dist/
+npm run sample-xlsx -- sample.xlsx   # fake workbook in the old tracker layout
+npm run icons      # regenerate PNG icons
+```
+
+Deploys to GitHub Pages from `main` via `.github/workflows/deploy.yml`
+(enable Pages → Source: GitHub Actions in the repo settings).

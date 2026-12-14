@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'preact/hooks';
+import { useStore, refreshToday } from './store';
+import { SheetHost, ToastHost, closeAllSheets } from './ui/common';
+import { RestTimerBar } from './ui/timer';
+import { TodayView } from './ui/Today';
+import { MapView } from './ui/MapView';
+import { DietView } from './ui/Diet';
+import { BodyView } from './ui/Body';
+import { ProgressView } from './ui/Progress';
+import { SettingsView } from './ui/Settings';
+
+type Tab = 'today' | 'map' | 'diet' | 'body' | 'progress' | 'settings';
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'today', label: 'Today', icon: '🏋' },
+  { id: 'map', label: 'Map', icon: '◐' },
+  { id: 'diet', label: 'Diet', icon: '✓' },
+  { id: 'body', label: 'Weight', icon: '⚖' },
+  { id: 'progress', label: 'Progress', icon: '↗' },
+  { id: 'settings', label: 'More', icon: '⚙' }
+];
+
+export function App() {
+  const st = useStore();
+  const [tab, setTab] = useState<Tab>('today');
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible') refreshToday(); };
+    document.addEventListener('visibilitychange', onVis);
+    const iv = window.setInterval(refreshToday, 60_000);
+    return () => { document.removeEventListener('visibilitychange', onVis); clearInterval(iv); };
+  }, []);
+  if (!st.ready) return <div class="loading">Loading…</div>;
+  const go = (t: Tab) => { closeAllSheets(); setTab(t); window.scrollTo(0, 0); };
+  return (
+    <>
+      <main>
+        {tab === 'today' && <TodayView goSettings={() => go('settings')} />}
+        {tab === 'map' && <MapView />}
+        {tab === 'diet' && <DietView goSettings={() => go('settings')} />}
+        {tab === 'body' && <BodyView />}
+        {tab === 'progress' && <ProgressView />}
+        {tab === 'settings' && <SettingsView />}
+      </main>
+      <RestTimerBar />
+      <nav class="tabbar">
+        {TABS.map(t => (
+          <button key={t.id} class={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+            <span class="tab-icon" aria-hidden="true">{t.icon}</span>
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+      <SheetHost />
+      <ToastHost />
+    </>
+  );
+}

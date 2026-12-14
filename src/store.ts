@@ -1,0 +1,207 @@
+import { useEffect, useState } from 'preact/hooks';
+import seedJson from '../data/seed.json';
+import * as DB from './db';
+import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise, Region, Seed, Session, Settings } from './types';
+import { defaultSettings, applyConfig } from './logic/config';
+import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge';
+import { advance, currentDayType } from './logic/cycle';
+import { today } from './logic/dates';
+import { emptyDietDay } from './logic/diet';
+import { newEntry } from './logic/sets';
+
+export const seed = seedJson as unknown as Seed;
+export const regions: Region[] = seed.regions;
+export const regionById = new Map(regions.map(r => [r.id, r]));
+
+export interface State {
+  ready: boolean;
+  exercises: Map<string, Exercise>;
+  templates: Map<string, DayTemplate>;
+  sessions: Map<string, Session>;
+  diet: Map<string, DietDay>;
+  bodyweight: BodyweightEntry[];
+  settings: Settings;
+  cycle: CycleState;
+  lastBackupAt: string | null;
+  persisted: boolean | null;
+  today: string;
+}
+
+export const state: State = {
+  ready: false,
+  exercises: new Map(), templates: new Map(), sessions: new Map(), diet: new Map(), bodyweight: [],
+  settings: defaultSettings(seed.defaultTargets.ranges, seed.defaultTargets.optionalRegions),
+  cycle: { index: 0 }, lastBackupAt: null, persisted: null, today: today()
+};
+
+const listeners = new Set<() => void>();
+let version = 0;
+export function notify() { version++; listeners.forEach(l => l()); }
+export function useStore(): State {
+  const [, set] = useState(0);
+  useEffect(() => { const l = () => set(version); listeners.add(l); return () => { listeners.delete(l); }; }, []);
+  return state;
+}
+
+export async function init(): Promise<void> {
+  const [ex, tpl, sess, diet, bw] = await Promise.all([
+    DB.getAll('exercises'), DB.getAll('templates'), DB.getAll('sessions'), DB.getAll('diet'), DB.getAll('bodyweight')
+  ]);
+  const mergedEx = mergeExercises(seed, ex);
+  const mergedTpl = mergeTemplates(seed, tpl);
+  await DB.putMany('exercises', mergedEx);
+  await DB.putMany('templates', mergedTpl);
+  state.exercises = new Map(mergedEx.map(e => [e.id, e]));
+  state.templates = new Map(mergedTpl.map(t => [t.id, t]));
+  state.sessions = new Map(sess.map(s => [s.date, s]));
+  state.diet = new Map(diet.map(d => [d.date, d]));
+  state.bodyweight = bw.sort((a, b) => (a.date < b.date ? -1 : 1));
+  const stored = await DB.kvGet<Settings>('settings');
+  if (stored) state.settings = { ...state.settings, ...stored, ranges: { ...state.settings.ranges, ...stored.ranges } };
+  state.cycle = (await DB.kvGet<CycleState>('cycle')) ?? { index: 0 };
+  state.lastBackupAt = (await DB.kvGet<string>('lastBackupAt')) ?? null;
+  state.ready = true;
+  notify();
+  requestPersist();
+}
+
+async function requestPersist() {
+  try {
+    if (navigator.storage?.persisted) {
+      state.persisted = await navigator.storage.persisted();
+      if (!state.persisted && navigator.storage.persist) state.persisted = await navigator.storage.persist();
+      notify();
+    }
+  } catch { /* not supported */ }
+}
+
+/** Re-check the date (app may stay open past midnight). */
+export function refreshToday() { const t = today(); if (t !== state.today) { state.today = t; notify(); } }
+
+// ---------- settings ----------
+export async function saveSettings(patch: Partial<Settings>) {
+  state.settings = { ...state.settings, ...patch };
+  await DB.kvSet('settings', state.settings);
+  notify();
+}
+
+export async function importConfig(raw: unknown): Promise<string[]> {
+  const r = applyConfig(state.settings, raw);
+  state.settings = r.settings;
+  await DB.kvSet('settings', state.settings);
+  for (const e of r.bodyweight) await putBodyweight(e, false);
+  notify();
+  return r.warnings;
+}
+
+// ---------- exercises / templates ----------
+export async function saveExercise(e: Exercise) {
+  state.exercises.set(e.id, e);
+  await DB.put('exercises', e);
+  notify();
+}
+export async function toggleFavorite(id: string) {
+  const e = state.exercises.get(id); if (!e) return;
+  await saveExercise({ ...e, favorite: !e.favorite });
+}
+export async function saveTemplate(t: DayTemplate) {
+  state.templates.set(t.id, t);
+  await DB.put('templates', t);
+  notify();
+}
+export async function resetTemplate(id: string) {
+  const t = seedTemplate(seed, id); if (t) await saveTemplate(t);
+}
+export function bankList(): Exercise[] { return [...state.exercises.values()]; }
+
+// ---------- cycle / sessions ----------
+export function todayDayType(): string { return currentDayType(seed.cycle, state.cycle, state.today); }
+
+export async function setOverride(dayType: string | null) {
+  state.cycle = dayType ? { ...state.cycle, override: { date: state.today, dayType } } : { index: state.cycle.index };
+  await DB.kvSet('cycle', state.cycle);
+  const s = state.sessions.get(state.today);
+  if (s && !s.completed && !hasLoggedWork(s)) { state.sessions.delete(s.date); await DB.del('sessions', s.date); }
+  notify();
+}
+
+export function hasLoggedWork(s: Session): boolean {
+  return s.entries.some(e => e.sets.some(x => x.done) || e.cardio?.done);
+}
+
+/** Today's session, built from the template if it does not exist yet (not saved until edited). */
+export function todaySession(): Session {
+  const existing = state.sessions.get(state.today);
+  if (existing) return existing;
+  const dayType = todayDayType();
+  const tpl = state.templates.get(dayType);
+  const entries: Entry[] = [];
+  for (const id of tpl?.main ?? []) { const ex = state.exercises.get(id); if (ex) entries.push(newEntry(ex)); }
+  const s: Session = { date: state.today, dayType, profile: state.settings.activeProfile, completed: false, entries, source: 'app' };
+  state.sessions.set(s.date, s);
+  return s;
+}
+
+export async function saveSession(s: Session) {
+  state.sessions.set(s.date, s);
+  await DB.put('sessions', structuredClone(s));
+  notify();
+}
+
+export async function deleteSession(date: string) {
+  state.sessions.delete(date);
+  await DB.del('sessions', date);
+  notify();
+}
+
+export async function completeSession(s: Session) {
+  await saveSession({ ...s, completed: true });
+  state.cycle = advance(seed.cycle, state.cycle, s.dayType);
+  await DB.kvSet('cycle', state.cycle);
+  notify();
+}
+
+export async function reopenSession(s: Session) { await saveSession({ ...s, completed: false }); }
+
+export async function setCycleIndex(index: number) {
+  state.cycle = { index };
+  await DB.kvSet('cycle', state.cycle);
+  notify();
+}
+
+export async function importSessions(list: Session[]) {
+  await DB.putMany('sessions', list);
+  for (const s of list) state.sessions.set(s.date, s);
+  notify();
+}
+
+// ---------- diet / bodyweight ----------
+export function dietDay(date: string): DietDay { return state.diet.get(date) ?? emptyDietDay(date); }
+export async function saveDietDay(d: DietDay) {
+  state.diet.set(d.date, d);
+  await DB.put('diet', structuredClone(d));
+  notify();
+}
+export async function putBodyweight(e: BodyweightEntry, doNotify = true) {
+  state.bodyweight = [...state.bodyweight.filter(x => x.date !== e.date), e].sort((a, b) => (a.date < b.date ? -1 : 1));
+  await DB.put('bodyweight', e);
+  if (doNotify) notify();
+}
+export async function deleteBodyweight(date: string) {
+  state.bodyweight = state.bodyweight.filter(x => x.date !== date);
+  await DB.del('bodyweight', date);
+  notify();
+}
+
+// ---------- backup ----------
+export async function exportBackup(): Promise<Blob> {
+  const b = await DB.exportAll();
+  state.lastBackupAt = b.exportedAt;
+  await DB.kvSet('lastBackupAt', b.exportedAt);
+  notify();
+  return new Blob([JSON.stringify(b, null, 1)], { type: 'application/json' });
+}
+export async function restoreBackup(raw: unknown) {
+  await DB.restoreAll(raw as DB.Backup);
+  await init();
+}

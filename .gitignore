@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+*.xlsx
+*.csv
+my-config.json
+backups/
+CLAUDE.local.md
+.claude/settings.local.json

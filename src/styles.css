@@ -17,8 +17,8 @@
   --muscle-soft: #a84257;
   --muscle-rest: #5a2c35;
   --muscle-deco: #47232a;
-  --body: #160e10;
-  --bone: #8b7a72;
+  --body: #2a1418;
+  --bone: #5e4d49;
   --tendon: #a39189;
   --over: #f07d00;
   --danger: #e0566a;
@@ -230,10 +230,11 @@ input[type='radio'] { accent-color: var(--accent); width: 20px; height: 20px; }
 .muscle-map { width: 100%; max-width: 440px; align-self: center; display: block; touch-action: manipulation; }
 .muscle-map.small { width: 64px; }
 .mm-body { fill: var(--body); }
-.mm-deco { fill: var(--muscle-deco); stroke: #000; stroke-width: 0.6; stroke-opacity: 0.6; }
+.mm-deco { fill: var(--muscle-deco); stroke: #000; stroke-width: 0.5; stroke-opacity: 0.35; }
 .mm-tendon { fill: var(--tendon); opacity: 0.45; }
-.mm-bone { fill: var(--bone); opacity: 0.55; }
-.mm-muscle { stroke: #000; stroke-width: 0.6; stroke-opacity: 0.55; transition: fill 0.25s, fill-opacity 0.25s; }
+.mm-bone { fill: var(--bone); }
+.mm-crease { fill: none; stroke: #000; stroke-opacity: 0.45; stroke-width: 0.7; stroke-linecap: round; pointer-events: none; }
+.mm-muscle { stroke: #000; stroke-width: 0.5; stroke-opacity: 0.35; transition: fill 0.25s, fill-opacity 0.25s; }
 .mm-muscle.tappable { cursor: pointer; }
 .mm-sheen { pointer-events: none; }
 .mm-outline { fill: none; stroke: var(--accent-hi); stroke-width: 1.6; stroke-linejoin: round; }

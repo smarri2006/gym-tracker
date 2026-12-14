@@ -26,6 +26,7 @@ export function MuscleMap(props: {
     if (s.kind === 'tendon') return <path key={key} d={s.d} class="mm-tendon" />;
     if (s.kind === 'bone') return <path key={key} d={s.d} class="mm-bone" />;
     if (s.kind === 'deco') return <path key={key} d={s.d} class="mm-deco" />;
+    if (s.kind === 'crease') return <path key={key} d={s.d} class="mm-crease" />;
     const f = props.fillFor(s.region!);
     const tappable = !!props.onRegion;
     return (
@@ -39,7 +40,7 @@ export function MuscleMap(props: {
       />
     );
   };
-  const sheen = (s: Shape, key: string) => (s.kind === 'tendon' ? null : <path key={key} d={s.d} fill={`url(#${uid}-sheen)`} class="mm-sheen" />);
+  const sheen = (s: Shape, key: string) => (s.kind === 'tendon' || s.kind === 'crease' || s.kind === 'bone' ? null : <path key={key} d={s.d} fill={`url(#${uid}-sheen)`} class="mm-sheen" />);
 
   const fig = (shapes: Shape[], dx: number, label: string) => (
     <g transform={`translate(${dx} 0)`}>
@@ -56,12 +57,12 @@ export function MuscleMap(props: {
           {shapes.filter(s => s.region === props.selected).map((s, i) => <path key={i} d={s.d} class="mm-outline" />)}
         </g>
       ))}
-      {labels && <text x="100" y="452" text-anchor="middle" class="mm-label">{label}</text>}
+      {labels && <text x="100" y="444" text-anchor="middle" class="mm-label">{label}</text>}
     </g>
   );
 
   return (
-    <svg class={`muscle-map ${props.small ? 'small' : ''}`} viewBox={`0 0 400 ${labels ? 462 : 436}`} role="img" aria-label="Muscle map, front and back">
+    <svg class={`muscle-map ${props.small ? 'small' : ''}`} viewBox={`0 0 400 ${labels ? 452 : 424}`} role="img" aria-label="Muscle map, front and back">
       <defs>
         <radialGradient id={`${uid}-sheen`} cx="0.42" cy="0.36" r="0.75">
           <stop offset="0" stop-color="#fff" stop-opacity="0.22" />

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { useStore, refreshToday } from './store';
 import { SheetHost, ToastHost, closeAllSheets } from './ui/common';
 import { RestTimerBar } from './ui/timer';
+import { useKeepAwake } from './ui/wake';
+import { hasStarted } from './logic/sets';
 import { TodayView } from './ui/Today';
 import { MapView } from './ui/MapView';
 import { DietView } from './ui/Diet';
@@ -29,6 +31,8 @@ export function App() {
     const iv = window.setInterval(refreshToday, 60_000);
     return () => { document.removeEventListener('visibilitychange', onVis); clearInterval(iv); };
   }, []);
+  const workout = st.sessions.get(st.today);
+  useKeepAwake(st.settings.keepAwake && !!workout && !workout.completed && hasStarted(workout));
   if (!st.ready) return <div class="loading">Loading…</div>;
   const go = (t: Tab) => { closeAllSheets(); setTab(t); window.scrollTo(0, 0); };
   return (

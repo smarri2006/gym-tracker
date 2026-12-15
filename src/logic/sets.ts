@@ -15,15 +15,22 @@ export function workingSets(entry: Entry, ex: Exercise | undefined): SetRow[] {
   return entry.sets.filter(s => isWorkingSet(s, ex));
 }
 
+/** Weight × reps. For one-side work this is the volume per side. */
 export function entryVolume(entry: Entry, ex: Exercise | undefined): number {
   if (ex?.tracking !== 'weight_reps') return 0;
-  return workingSets(entry, ex).reduce((a, s) => a + (s.weight ?? 0) * (s.reps ?? 0), 0);
+  return workingSets(entry, ex).reduce((a, s) => a + (s.weight ?? 0) * (s.split ? ((s.split.l ?? 0) + (s.split.r ?? 0)) / 2 : s.reps ?? 0), 0);
+}
+
+/** Positive when `a` is the harder weight. Less assistance is harder on assisted exercises. */
+export function compareWeight(a: number, b: number, ex: Pick<Exercise, 'tracking'> | undefined): number {
+  return ex?.tracking === 'assisted_reps' ? b - a : a - b;
 }
 
 export function topSet(entry: Entry, ex: Exercise | undefined): SetRow | null {
   let best: SetRow | null = null;
   for (const s of workingSets(entry, ex)) {
-    if (!best || (s.weight ?? 0) > (best.weight ?? 0) || ((s.weight ?? 0) === (best.weight ?? 0) && (s.reps ?? 0) > (best.reps ?? 0))) best = s;
+    const harder = best ? compareWeight(s.weight ?? 0, best.weight ?? 0, ex) : 1;
+    if (!best || harder > 0 || (harder === 0 && (s.reps ?? 0) > (best.reps ?? 0))) best = s;
   }
   return best;
 }
@@ -41,16 +48,26 @@ export function newEntry(ex: Exercise, extra = false, nSets = 3): Entry {
   return { uid: uid(), exerciseId: ex.id, sets: Array.from({ length: nSets }, emptySet), warmup: { weight: null, reps: null }, extra };
 }
 
-/** Most recent earlier entry for the same exercise within the same gym profile (and variant, if set). */
+/** Anything typed or ticked, even if it does not count as a logged set yet. */
+export function hasStarted(s: Session): boolean {
+  return s.entries.some(e =>
+    e.sets.some(x => x.done || x.weight !== null || x.reps !== null) || e.warmup?.weight != null || e.warmup?.reps != null ||
+    (e.cardio && (e.cardio.done || e.cardio.minutes !== null || e.cardio.distance !== null)));
+}
+
+/**
+ * Most recent earlier entry for the same exercise within the same gym profile (and variant, if set).
+ * `sameGroup` narrows it further, e.g. to one-side entries only.
+ */
 export function lastEntryFor(
   sessions: Session[], exerciseId: string, profile: string, beforeDate: string, variant: string | undefined,
-  exercises: Map<string, Exercise>
+  exercises: Map<string, Exercise>, sameGroup: (e: Entry) => boolean = () => true
 ): Entry | null {
   const sorted = sessions.filter(s => s.date < beforeDate && s.profile === profile).sort((a, b) => (a.date < b.date ? 1 : -1));
   for (const s of sorted) {
     for (const e of s.entries) {
       if (e.exerciseId !== exerciseId) continue;
-      if ((e.variant || '') !== (variant || '')) continue;
+      if ((e.variant || '') !== (variant || '') || !sameGroup(e)) continue;
       const ex = exercises.get(e.exerciseId);
       if (workingSets(e, ex).length > 0 || e.cardio?.done) return e;
     }

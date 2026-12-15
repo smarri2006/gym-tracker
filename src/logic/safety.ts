@@ -6,7 +6,7 @@ export interface SetFlags { overCap: boolean; rirZero: boolean }
 export function setFlags(set: SetRow, cues: SafetyCues): SetFlags {
   if (!cues.enabled) return { overCap: false, rirZero: false };
   return {
-    overCap: set.reps !== null && set.reps > cues.repCap,
+    overCap: Math.max(set.reps ?? 0, set.split?.l ?? 0, set.split?.r ?? 0) > cues.repCap,
     rirZero: cues.flagRirZero && set.rir === 0
   };
 }

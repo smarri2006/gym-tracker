@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks';
-import type { Exercise, Strain, Tracking } from '../types';
-import { state, regions, regionById, saveExercise, toggleFavorite, bankList } from '../store';
+import type { Exercise, SidesMode, Strain, Tracking } from '../types';
+import { state, regions, regionById, saveExercise, toggleFavorite, bankList, sidesFor } from '../store';
 import { MuscleMap, highlightFill } from './MuscleMap';
 import { pushSheet, closeSheet, toast } from './common';
 import { addToSession, summarize } from './Today';
 import { fmtDate } from '../logic/dates';
 import { workingSets } from '../logic/sets';
+import { sideLabel } from '../logic/sides';
+import { ExerciseSettings, LastingNote, SidesSelect } from './ExercisePrefs';
 import { Icon } from './icons';
 import { Toggle } from './common';
 
@@ -13,6 +15,8 @@ export interface BankOpts {
   mode: 'browse' | 'add' | 'swap';
   region?: string | null;
   excludeId?: string;
+  /** Past workout to add to. Defaults to today's. */
+  date?: string;
   onPick?: (ex: Exercise) => void;
 }
 
@@ -71,10 +75,10 @@ export function BankList(opts: BankOpts) {
         {list.length === 0 && <div class="empty">No exercises match.</div>}
         {list.slice(0, limit).map(ex => (
           <div class="bank-item" key={ex.id}>
-            <button class="bank-thumb" onClick={() => openExerciseDetail(ex.id)} aria-label={`Details for ${ex.name}`}>
+            <button class="bank-thumb" onClick={() => openExerciseDetail(ex.id, opts.date)} aria-label={`Details for ${ex.name}`}>
               <MuscleMap small labels={false} fillFor={highlightFill(ex.muscles)} />
             </button>
-            <button class="bank-info" onClick={() => openExerciseDetail(ex.id)}>
+            <button class="bank-info" onClick={() => openExerciseDetail(ex.id, opts.date)}>
               <span class="over small">
                 {label(ex.equipment)}
                 {region && ex.muscles[region] ? ` · ${ex.muscles[region] >= 1 ? 'primary' : 'secondary'}` : ''}
@@ -86,7 +90,7 @@ export function BankList(opts: BankOpts) {
             <div class="bank-actions">
               {opts.mode === 'swap'
                 ? <button class="btn primary sm" onClick={() => opts.onPick?.(ex)}>Choose</button>
-                : <button class="add-btn" aria-label={`Add ${ex.name} to today`} onClick={() => addToSession(ex, true)}><Icon name="plus" size={20} /></button>}
+                : <button class="add-btn" aria-label={`Add ${ex.name} to ${opts.date && opts.date !== state.today ? 'this workout' : 'today'}`} onClick={() => addToSession(ex, true, opts.date)}><Icon name="plus" size={20} /></button>}
               <button class={`icon-btn star ${ex.favorite ? 'on' : ''}`} aria-label={ex.favorite ? 'Unfavorite' : 'Favorite'} aria-pressed={!!ex.favorite} onClick={() => toggleFavorite(ex.id)}>
                 <Icon name="star" size={18} fill={!!ex.favorite} />
               </button>
@@ -101,7 +105,8 @@ export function BankList(opts: BankOpts) {
 
 function label(x: string) { const t = x.replace('_', ' '); return t[0].toUpperCase() + t.slice(1); }
 
-export function openExerciseDetail(id: string) {
+/** `date` is the workout the Add button adds to; defaults to today's. */
+export function openExerciseDetail(id: string, date?: string) {
   pushSheet(state.exercises.get(id)?.name ?? 'Exercise', () => {
     const ex = state.exercises.get(id);
     if (!ex) return null;
@@ -132,7 +137,7 @@ export function openExerciseDetail(id: string) {
             <div class="list">
               {history.map(({ s, e }) => (
                 <div class="item" key={e.uid} style={{ minHeight: '48px' }}>
-                  <span class="item-main"><span class="over small">{fmtDate(s.date)} · {s.profile}{e.variant ? ` · ${e.variant}` : ''}</span></span>
+                  <span class="item-main"><span class="over small">{fmtDate(s.date)} · {[s.profile, sideLabel(e, sidesFor(id)), e.variant].filter(Boolean).join(' · ')}</span></span>
                   <span class="item-side num" style={{ color: 'var(--text-2)' }}>{summarize(e, ex)}</span>
                 </div>
               ))}
@@ -140,11 +145,16 @@ export function openExerciseDetail(id: string) {
           </div>
         )}
         <div class="row gap">
-          <button class="btn primary grow" onClick={() => addToSession(ex, true)}><Icon name="plus" size={18} />Add to today</button>
+          <button class="btn primary grow" onClick={() => addToSession(ex, true, date)}><Icon name="plus" size={18} />{date && date !== state.today ? 'Add to this workout' : 'Add to today'}</button>
           <button class={`icon-btn filled star ${ex.favorite ? 'on' : ''}`} style={{ width: '48px', height: '48px' }} aria-label={ex.favorite ? 'Unfavorite' : 'Favorite'} onClick={() => toggleFavorite(ex.id)}>
             <Icon name="star" fill={!!ex.favorite} />
           </button>
         </div>
+        <section class="section">
+          <span class="label">Your notes and settings</span>
+          <LastingNote id={id} />
+          <ExerciseSettings id={id} />
+        </section>
         {ex.custom && <button class="btn ghost" onClick={() => openQuickAdd(ex)}>Edit custom exercise</button>}
       </div>
     );
@@ -167,6 +177,7 @@ function QuickAdd(props: { existing?: Exercise; isEdit: boolean; onSaved?: (ex: 
   const [tracking, setTracking] = useState<Tracking>(ex?.tracking ?? 'weight_reps');
   const [strain, setStrain] = useState<Strain>(ex?.strain ?? 'low');
   const [muscles, setMuscles] = useState<Record<string, number>>(ex?.muscles ?? {});
+  const [sides, setSides] = useState<SidesMode>(ex?.sides ?? 'both');
   const [oneOff, setOneOff] = useState(ex?.oneOff ?? false);
   const [tip, setTip] = useState(ex?.tip ?? '');
   const [sel, setSel] = useState<string | null>(null);
@@ -185,7 +196,7 @@ function QuickAdd(props: { existing?: Exercise; isEdit: boolean; onSaved?: (ex: 
     let newId = ex?.id ?? `custom_${slug(n)}`;
     if (!ex) { let k = 2; while (state.exercises.has(newId)) newId = `custom_${slug(n)}_${k++}`; }
     const out: Exercise = {
-      id: newId, name: n, group: ex?.group ?? 'custom', equipment, tracking, strain,
+      id: newId, name: n, group: ex?.group ?? 'custom', equipment, tracking, strain, sides,
       muscles: tracking === 'duration_distance' ? {} : muscles, tip: tip.trim(), custom: true, oneOff, userEdited: true, favorite: ex?.favorite
     };
     await saveExercise(out);
@@ -217,6 +228,9 @@ function QuickAdd(props: { existing?: Exercise; isEdit: boolean; onSaved?: (ex: 
           </select>
         </label>
       </div>
+      {tracking !== 'duration_distance' && (
+        <label class="field">How you do it<SidesSelect value={sides} onChange={setSides} /></label>
+      )}
       {tracking !== 'duration_distance' && (
         <div class="stack tight">
           <span class="label">Muscles worked</span>

@@ -51,5 +51,5 @@ export function cleanNumber(v: unknown, kind: FieldKind): number | null {
 
 export function fmtNum(n: number | null | undefined, digits = 1): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return '';
-  return Number.isInteger(n) ? String(n) : n.toFixed(digits).replace(/\.0+$/, '');
+  return Number.isInteger(n) ? String(n) : n.toFixed(digits).replace(/\.?0+$/, '');
 }

@@ -3,6 +3,8 @@ export interface Region { id: string; name: string; view: RegionView; group: str
 
 export type Tracking = 'weight_reps' | 'bodyweight_reps' | 'assisted_reps' | 'duration_distance';
 export type Strain = 'low' | 'moderate' | 'high';
+/** both = always both sides together, either = user picks when logging, single = always one side at a time. */
+export type SidesMode = 'both' | 'either' | 'single';
 
 export interface Exercise {
   id: string;
@@ -13,6 +15,7 @@ export interface Exercise {
   strain: Strain;
   muscles: Record<string, number>;
   tip: string;
+  sides?: SidesMode;
   custom?: boolean;
   oneOff?: boolean;
   favorite?: boolean;
@@ -31,7 +34,14 @@ export interface Seed {
 }
 
 /** Stored values are always numbers or null: raw text never reaches the DB. */
-export interface SetRow { weight: number | null; reps: number | null; rir: number | null; done: boolean }
+export interface SetRow {
+  weight: number | null;
+  reps: number | null;
+  rir: number | null;
+  done: boolean;
+  /** One-side sets only: separate reps for left and right. `reps` then holds the lower one. */
+  split?: { l: number | null; r: number | null };
+}
 export interface Warmup { weight: number | null; reps: number | null }
 export interface CardioLog {
   minutes: number | null;
@@ -46,6 +56,9 @@ export interface Entry {
   uid: string;
   exerciseId: string;
   variant?: string;
+  /** Unset on older entries, where it was never recorded. 'single' = weight and reps are per side. */
+  side?: 'both' | 'single';
+  note?: string;
   warmup?: Warmup;
   sets: SetRow[];
   cardio?: CardioLog;
@@ -95,6 +108,9 @@ export interface SafetyCues {
   suggestWeightBumpWhenAllSetsHitCap: boolean;
 }
 
+/** The user's own settings for one exercise, kept apart from the bank so seed updates never touch them. */
+export interface ExercisePrefs { note?: string; restSeconds?: number; sides?: SidesMode }
+
 export interface Settings {
   targets: { calories: number | null; proteinG: number | null; waterGoalMl: number | null };
   safetyCues: SafetyCues;
@@ -107,6 +123,8 @@ export interface Settings {
   distanceUnit: 'km' | 'mi';
   weeklyGainThreshold: number | null;
   restSeconds: number;
+  keepAwake: boolean;
+  exercisePrefs: Record<string, ExercisePrefs>;
   ranges: Record<string, [number, number]>;
   optionalRegions: string[];
   showWater: boolean;

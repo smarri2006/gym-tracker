@@ -2,18 +2,21 @@ import { useRef, useState } from 'preact/hooks';
 import type { CardioLog, Entry, Exercise, Session, SetRow } from '../types';
 import {
   state, seed, useStore, todaySession, saveSession, completeSession, reopenSession, setOverride,
-  saveSettings, saveTemplate, todayDayType, hasLoggedWork
+  saveSettings, saveTemplate, todayDayType, hasLoggedWork, makeEntry, prefsFor, sameSideAs, sidesFor
 } from '../store';
-import { emptySet, lastEntryFor, newEntry, workingSets } from '../logic/sets';
+import { emptySet, lastEntryFor, workingSets } from '../logic/sets';
+import { entryRecords, priorSets, type SetRecord } from '../logic/records';
+import { fmtReps, isSplit, setSplitReps, sideGroup, splitDiffers, splitEntry, unsplitEntry } from '../logic/sides';
 import { setFlags, suggestBump } from '../logic/safety';
 import { fmtDate, daysBetween, parseISODate } from '../logic/dates';
 import { fmtNum } from '../logic/validate';
 import { NumField, pushSheet, closeSheet, popSheet, toast, confirmDialog } from './common';
 import { startRest } from './timer';
 import { openBank, openExerciseDetail, openQuickAdd } from './Bank';
+import { fmtRest, openExerciseSettings, openNotes, restFor } from './ExercisePrefs';
 import { Icon, Ring, type IconName } from './icons';
 
-const SHORT: Record<string, string> = { chest_back: 'C/B', legs: 'Legs', arms_shoulders: 'A/S', cardio: 'Cardio', rest: 'Rest' };
+const SHORT: Record<string, string> = { chest_back: 'C/B', legs: 'L/A', arms_shoulders: 'A/S', cardio: 'Cardio', rest: 'Rest' };
 
 export function TodayView(props: { goSettings: () => void }) {
   const st = useStore();
@@ -164,9 +167,11 @@ async function saveOrderAsTemplate(s: Session) {
   toast('Template updated');
 }
 
-export function addToSession(ex: Exercise, extra = true) {
-  const s = todaySession();
-  s.entries.push(newEntry(ex, extra));
+/** Adds to today's workout, or to the past workout on `date`. */
+export function addToSession(ex: Exercise, extra = true, date = state.today) {
+  const s = date === state.today ? todaySession() : state.sessions.get(date);
+  if (!s) return;
+  s.entries.push(makeEntry(ex, extra));
   void saveSession(s);
   toast(`Added ${ex.name}`);
 }
@@ -201,7 +206,7 @@ function openDayPicker() {
 }
 
 // ---------- list with drag-to-reorder ----------
-function EntryList(props: { session: Session; onChange: () => void }) {
+export function EntryList(props: { session: Session; onChange: () => void }) {
   const listRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ from: number; startY: number; mids: number[]; el: HTMLElement; to: number } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -262,17 +267,23 @@ function ExerciseCard(props: {
   const [open, setOpen] = useState(!allDone && props.index === firstOpenIndex(session));
   if (!ex) return <div class="ex"><div class="ex-head muted">Unknown exercise ({entry.exerciseId})</div></div>;
 
-  const last = lastEntryFor([...st.sessions.values()], ex.id, session.profile, session.date, entry.variant, st.exercises);
+  const sessions = [...st.sessions.values()];
+  const sameSide = sameSideAs(entry);
+  const last = lastEntryFor(sessions, ex.id, session.profile, session.date, entry.variant, st.exercises, sameSide);
+  const records = doneCount && !isCardio ? entryRecords(entry, ex, priorSets(sessions, entry, session, ex, sameSide)) : [];
+  const mode = sidesFor(ex.id);
+  const oneSide = sideGroup(entry, mode) === 'single';
+  const note = prefsFor(ex.id).note;
   const highStrain = cues.enabled && ex.strain === 'high';
   const bump = suggestBump(entry.sets, ex, cues);
-  const meta = [`${props.index + 1}`, entry.variant, entry.extra ? 'extra' : null].filter(Boolean).join(' · ');
+  const meta = [`${props.index + 1}`, oneSide && mode !== 'single' ? 'one side' : null, entry.variant, entry.extra ? 'extra' : null].filter(Boolean).join(' · ');
 
   return (
     <div class={`ex ${open ? 'open' : ''} ${props.dragging ? 'dragging' : ''} ${allDone ? 'done' : ''}`}>
       <div class="ex-head">
         <span class="drag-handle" aria-label="Drag to reorder" {...props.handle}><Icon name="grip" size={18} /></span>
         <button class="ex-title" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <span class="over small">{meta}{highStrain && <span class="badge accent" style={{ marginLeft: '8px', fontStyle: 'normal' }}>High strain</span>}</span>
+          <span class="over small">{meta}{highStrain && <span class="badge accent" style={{ marginLeft: '8px', fontStyle: 'normal' }}>High strain</span>}{records.some(Boolean) && <span class="badge accent" style={{ marginLeft: '8px', fontStyle: 'normal' }}>Record</span>}</span>
           <span class="item-title">{ex.name}</span>
           {!open && last && !allDone && <span class="last-line">Last: <b>{summarize(last, ex)}</b></span>}
         </button>
@@ -288,18 +299,30 @@ function ExerciseCard(props: {
 
       {open && (
         <div class="ex-body">
+          {(note || entry.note) && (
+            <button class="cue link-reset" onClick={() => openNotes(session, entry, ex)} aria-label={`Edit notes for ${ex.name}`}>
+              <Icon name="file" size={18} class="icon" />
+              <span class="stack" style={{ gap: '4px' }}>
+                {note && <span class="note-text">{note}</span>}
+                {entry.note && <span class="note-text"><span class="muted">{session.date === st.today ? 'Today: ' : 'That day: '}</span>{entry.note}</span>}
+              </span>
+            </button>
+          )}
+          {!isCardio && (mode === 'either' || (mode === 'both' && oneSide)) && <SideSwitch entry={entry} onChange={props.onChange} />}
           {cues.enabled && cues.breathingReminder && !isCardio && (
             <div class="cue"><Icon name="wind" size={18} class="icon" />Breathe out through the effort; don't hold your breath.</div>
           )}
           {isCardio
             ? <CardioForm entry={entry} last={last} onChange={props.onChange} />
-            : <SetsForm entry={entry} ex={ex} last={last} onChange={props.onChange} />}
+            : <SetsForm entry={entry} ex={ex} last={last} records={records} oneSide={oneSide} rest={session.date === st.today} onChange={props.onChange} />}
           {bump && <div class="cue good"><Icon name="arrowUp" size={18} class="icon" />Every set hit {cues.repCap} reps. Try a small weight bump next time.</div>}
+          {last
+            ? <span class="last-line">Last time · {fmtDate(sessionDateOf(last))}: <b>{summarize(last, ex)}</b></span>
+            : <span class="last-line">First time at {session.profile}{!isCardio && mode === 'either' && oneSide ? ', one side' : ''}</span>}
           <div class="row between">
-            {last
-              ? <span class="last-line">Last time · {fmtDate(sessionDateOf(last))}: <b>{summarize(last, ex)}</b></span>
-              : <span class="last-line">First time at {session.profile}</span>}
-            <button class="link small" onClick={() => openExerciseDetail(ex.id)}>Form tip</button>
+            <button class="link small" onClick={() => openNotes(session, entry, ex)}>{note || entry.note ? 'Edit notes' : 'Add note'}</button>
+            {!isCardio && <button class="link small" onClick={() => openExerciseSettings(ex)}>Rest {fmtRest(restFor(ex.id))}</button>}
+            <button class="link small" onClick={() => openExerciseDetail(ex.id, session.date)}>Form tip</button>
           </div>
         </div>
       )}
@@ -321,11 +344,40 @@ export function summarize(e: Entry, ex: Exercise | undefined): string {
     const c = e.cardio;
     return [c.minutes != null && `${fmtNum(c.minutes)} min`, c.distance != null && `${fmtNum(c.distance, 2)} ${state.settings.distanceUnit}`, c.avgHr != null && `${c.avgHr} bpm`].filter(Boolean).join(' · ');
   }
-  return workingSets(e, ex).map(s => (s.weight != null ? `${fmtNum(s.weight)}×${s.reps}` : `${s.reps} reps`)).join('  ');
+  return workingSets(e, ex).map(s => (s.weight != null ? `${fmtNum(s.weight)}×${fmtReps(s)}` : `${fmtReps(s)} reps`)).join('  ');
 }
 
-function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onChange: () => void }) {
-  const { entry, ex, last } = props;
+function SideSwitch(props: { entry: Entry; onChange: () => void }) {
+  const { entry } = props;
+  const pick = (side: 'both' | 'single') => {
+    if (side === 'both') {
+      if (splitDiffers(entry) && !confirmDialog('Left and right reps differ. Switching to both sides keeps only the lower number. Continue?')) return;
+      unsplitEntry(entry);
+    }
+    entry.side = side;
+    props.onChange();
+  };
+  return (
+    <div class="seg" role="group" aria-label="Sides">
+      <button class={entry.side === 'both' ? 'on' : ''} aria-pressed={entry.side === 'both'} onClick={() => pick('both')}>Both sides</button>
+      <button class={entry.side === 'single' ? 'on' : ''} aria-pressed={entry.side === 'single'} onClick={() => pick('single')}>One side</button>
+    </div>
+  );
+}
+
+function recordText(r: SetRecord, s: SetRow, ex: Exercise): string {
+  const unit = state.settings.weightUnit;
+  if (r.kind === 'reps') return `Record: most reps${s.weight ? ` at ${fmtNum(s.weight)} ${unit}` : ''}, up from ${r.previous}`;
+  return ex.tracking === 'assisted_reps'
+    ? `Record: least assist, down from ${fmtNum(r.previous)} ${unit}`
+    : `Record: best weight, up from ${fmtNum(r.previous)} ${unit}`;
+}
+
+function SetsForm(props: {
+  entry: Entry; ex: Exercise; last: Entry | null; records: (SetRecord | null)[]; oneSide: boolean; rest: boolean; onChange: () => void;
+}) {
+  const { entry, ex, last, oneSide } = props;
+  const split = oneSide && isSplit(entry);
   const cues = state.settings.safetyCues;
   const unit = state.settings.weightUnit;
   const weightLabel = ex.tracking === 'assisted_reps' ? `Assist` : ex.tracking === 'bodyweight_reps' ? `+${unit}` : unit;
@@ -336,7 +388,10 @@ function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onCha
     if (s.done) { s.done = false; props.onChange(); return; }
     const ref = lastSets[i] ?? lastSets[lastSets.length - 1];
     if (s.weight === null && ref?.weight != null && ex.tracking !== 'bodyweight_reps') s.weight = ref.weight;
-    if (s.reps === null && ref?.reps != null) s.reps = ref.reps;
+    if (s.reps === null && ref?.reps != null) {
+      if (split) { setSplitReps(s, 'l', ref.split ? ref.split.l : ref.reps); setSplitReps(s, 'r', ref.split ? ref.split.r : ref.reps); }
+      else s.reps = ref.reps;
+    }
     const candidate: SetRow = { ...s, done: true };
     if (!workingSets({ ...entry, sets: [candidate] }, ex).length) {
       toast(ex.tracking === 'weight_reps' ? 'Enter weight and reps first' : 'Enter reps first');
@@ -345,13 +400,13 @@ function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onCha
     }
     s.done = true;
     props.onChange();
-    startRest(state.settings.restSeconds);
+    if (props.rest) startRest(restFor(ex.id));
   };
 
   return (
     <div class="sets">
       <div class="set-row head">
-        <span /><span>{weightLabel}</span><span>Reps</span><span>RIR</span><span />
+        <span /><span>{weightLabel}</span><span>{split ? 'L / R' : oneSide ? 'Reps/side' : 'Reps'}</span><span>RIR</span><span />
       </div>
       {entry.warmup && ex.tracking !== 'bodyweight_reps' && (
         <div class="set-row warm">
@@ -371,13 +426,22 @@ function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onCha
             <span class="idx">{i + 1}</span>
             <NumField kind="weight" value={s.weight} ariaLabel={`Set ${i + 1} weight`} placeholder={fmtNum(ref?.weight) || (ex.tracking === 'bodyweight_reps' ? '0' : '')}
               onChange={n => { s.weight = n; props.onChange(); }} />
-            <NumField kind="reps" value={s.reps} ariaLabel={`Set ${i + 1} reps`} placeholder={ref?.reps != null ? String(ref.reps) : ''} flag={f.overCap}
-              onChange={n => { s.reps = n; props.onChange(); }} />
+            {split
+              ? <span class="split">
+                  {(['l', 'r'] as const).map(side => (
+                    <NumField key={side} kind="reps" value={s.split?.[side] ?? null} ariaLabel={`Set ${i + 1} ${side === 'l' ? 'left' : 'right'} reps`}
+                      placeholder={String((ref?.split ? ref.split[side] : ref?.reps) ?? side.toUpperCase())} flag={f.overCap}
+                      onChange={n => { setSplitReps(s, side, n); props.onChange(); }} />
+                  ))}
+                </span>
+              : <NumField kind="reps" value={s.reps} ariaLabel={`Set ${i + 1} reps${oneSide ? ' per side' : ''}`} placeholder={ref?.reps != null ? String(ref.reps) : ''} flag={f.overCap}
+              onChange={n => { s.reps = n; props.onChange(); }} />}
             <NumField kind="rir" value={s.rir} ariaLabel={`Set ${i + 1} reps in reserve`} placeholder="–" flag={f.rirZero}
               onChange={n => { s.rir = n; props.onChange(); }} />
             <button class={`tick ${s.done ? 'on' : ''}`} aria-label={s.done ? `Untick set ${i + 1}` : `Tick set ${i + 1}`} aria-pressed={s.done} onClick={() => tick(i)}>
               <Icon name="check" size={20} stroke={2.4} />
             </button>
+            {props.records[i] && <div class="pr-note"><Icon name="trophy" size={16} />{recordText(props.records[i]!, s, ex)}</div>}
             {(f.overCap || f.rirZero) && (
               <div class="flag-note">
                 {f.overCap && `Above your ${cues.repCap}-rep cap. `}{f.rirZero && 'RIR 0: leave a rep in the tank.'}
@@ -386,10 +450,17 @@ function SetsForm(props: { entry: Entry; ex: Exercise; last: Entry | null; onCha
           </div>
         );
       })}
-      <div class="row gap" style={{ paddingLeft: '32px' }}>
-        <button class="btn ghost sm" onClick={() => { entry.sets.push(emptySet()); props.onChange(); }}><Icon name="plus" size={16} />Add set</button>
+      <div class="set-actions">
+        <button class="btn ghost sm" onClick={() => { entry.sets.push(split ? { ...emptySet(), split: { l: null, r: null } } : emptySet()); props.onChange(); }}><Icon name="plus" size={16} />Add set</button>
         {entry.sets.length > 1 && !entry.sets[entry.sets.length - 1].done && (
           <button class="btn ghost sm" style={{ color: 'var(--muted)' }} onClick={() => { entry.sets.pop(); props.onChange(); }}>Remove last</button>
+        )}
+        {oneSide && (
+          <button class="btn ghost sm" aria-pressed={split} onClick={() => {
+            if (!split) splitEntry(entry);
+            else if (!splitDiffers(entry) || confirmDialog('Left and right reps differ. Merging keeps only the lower number. Continue?')) unsplitEntry(entry);
+            props.onChange();
+          }}>{split ? 'Same reps' : 'Split L/R'}</button>
         )}
       </div>
     </div>
@@ -434,13 +505,18 @@ function MenuRow(props: { icon: IconName; label: string; sub?: string; danger?: 
 }
 
 function openEntryMenu(session: Session, entry: Entry, ex: Exercise) {
+  const past = session.date !== state.today;
   const id = pushSheet(ex.name, () => (
     <div class="list">
-      <MenuRow icon="swap" label="Swap exercise" sub="Same muscle, today only or permanently" onClick={() => { closeSheet(id); openSwap(session, entry, ex); }} />
-      <MenuRow icon="body" label="Form tip & muscles" onClick={() => { closeSheet(id); openExerciseDetail(ex.id); }} />
+      <MenuRow icon="swap" label="Swap exercise" sub={past ? 'In this workout only' : 'Same muscle, today only or permanently'} onClick={() => { closeSheet(id); openSwap(session, entry, ex); }} />
+      <MenuRow icon="body" label="Form tip & muscles" onClick={() => { closeSheet(id); openExerciseDetail(ex.id, session.date); }} />
+      <MenuRow icon="edit" label="Notes" sub={[prefsFor(ex.id).note, entry.note].filter(Boolean).join(' · ') || 'Seat height, grip, how it felt'} onClick={() => { closeSheet(id); openNotes(session, entry, ex); }} />
+      {ex.tracking !== 'duration_distance' && (
+        <MenuRow icon="clock" label="Rest time & sides" sub={`Rest ${fmtRest(restFor(ex.id))}`} onClick={() => { closeSheet(id); openExerciseSettings(ex); }} />
+      )}
       <MenuRow icon="file" label="Variant tag" sub={entry.variant ? entry.variant : 'e.g. dumbbell vs machine'} onClick={() => { closeSheet(id); openVariant(session, entry); }} />
-      <MenuRow icon="trash" label="Remove from today" danger onClick={() => {
-        if (entry.sets.some(s => s.done) && !confirmDialog('This removes the logged sets for this exercise today. Continue?')) return;
+      <MenuRow icon="trash" label={past ? 'Remove from this workout' : 'Remove from today'} danger onClick={() => {
+        if (entry.sets.some(s => s.done) && !confirmDialog('This removes the logged sets for this exercise. Continue?')) return;
         session.entries = session.entries.filter(e => e !== entry);
         void saveSession(session); closeSheet(id);
       }} />
@@ -472,6 +548,7 @@ function openSwap(session: Session, entry: Entry, ex: Exercise) {
   openBank({
     mode: 'swap', region: primary ?? null, excludeId: ex.id,
     onPick: picked => {
+      if (session.date !== state.today) { doSwap(session, entry, picked, false); popSheet(); return; }
       const id = pushSheet(`Swap in ${picked.name}`, () => (
         <div class="stack">
           <p class="dim small" style={{ margin: 0 }}>{ex.name} keeps its history. New sets log under {picked.name}.</p>
@@ -485,7 +562,7 @@ function openSwap(session: Session, entry: Entry, ex: Exercise) {
 
 function doSwap(session: Session, entry: Entry, picked: Exercise, permanent: boolean) {
   const idx = session.entries.indexOf(entry);
-  const fresh = newEntry(picked, entry.extra);
+  const fresh = makeEntry(picked, entry.extra);
   if (entry.sets.some(s => s.done) || entry.cardio?.done) session.entries.splice(idx + 1, 0, fresh); // keep logged work
   else session.entries.splice(idx, 1, fresh);
   void saveSession(session);

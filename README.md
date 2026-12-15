@@ -18,10 +18,17 @@ default set ranges). Your own targets, checklist, gym profiles and import rules 
 
 ## Features
 
-- **Today**: 8-day cycle (chest/back, legs, arms/shoulders, cardio, ×2 minus cardio, rest) that
+- **Today**: 8-day cycle (chest/back, legs/abs, arms/shoulders, cardio, ×2 minus cardio, rest) that
   advances when you finish a workout; "Change day" to do another day instead. Working sets with
   weight, reps, RIR (0-3), optional warmup, prefills from the last session in the same gym profile
-  and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set.
+  and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set, with an
+  optional time per exercise. The screen stays awake from your first set until you finish.
+- **Both sides or one side**: exercises that can be done either way get a switch when logging. One-side
+  numbers are per side, left and right reps can be split, left + right counts as one set, and prefills,
+  records and charts never mix the two.
+- **Notes and records**: a lasting note per exercise plus one for the day; a badge when a set beats your
+  best weight, or your most reps at a weight, for the same gym, variant and side.
+- **Edit past workouts**: Progress → Sessions → pick one → Edit workout.
 - **Swap / bank / quick add**: swap opens the bank pre-filtered to the same muscle, just today or
   permanent. Custom exercises map muscles by tapping the body map (tap once = primary 1.0,
   twice = secondary 0.5). History is keyed by exercise id, so swaps never lose history.

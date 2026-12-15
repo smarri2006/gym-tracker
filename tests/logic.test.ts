@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advance, currentDayType } from '../src/logic/cycle';
-import { parseField, cleanNumber } from '../src/logic/validate';
+import { parseField, cleanNumber, fmtNum } from '../src/logic/validate';
 import { dietTotals, emptyDietDay, overSittings, streak, mostFlexibleItem } from '../src/logic/diet';
 import { movingAverage, weeklyChange } from '../src/logic/bodyweight';
 import { setFlags, suggestBump } from '../src/logic/safety';
@@ -23,6 +23,10 @@ describe('validation', () => {
     expect(parseField(' 10 ', 'reps')).toBe(10);
     expect(cleanNumber('.', 'weight')).toBeNull();
     expect(cleanNumber(Number.NaN, 'weight')).toBeNull();
+  });
+  it('formats without trailing zeros', () => {
+    expect([52.5, 100, 10.04, 0.25].map(n => fmtNum(n, 2))).toEqual(['52.5', '100', '10.04', '0.25']);
+    expect(fmtNum(10.04)).toBe('10');
   });
 });
 

@@ -6,6 +6,7 @@ import { Icon, type IconName } from './icons';
 import { openBank, openQuickAdd } from './Bank';
 import { openXlsxImport } from './ImportXlsx';
 import { fmtDate } from '../logic/dates';
+import { canKeepAwake } from './wake';
 
 export function SettingsView() {
   const st = useStore();
@@ -64,7 +65,8 @@ export function SettingsView() {
             {seed.cycle.map((d, i) => <option key={i} value={i}>{i + 1} · {st.templates.get(d)?.name ?? d}</option>)}
           </select>
         </Setting>
-        <Setting label="Rest timer" sub="Seconds, starts when you tick a set"><NumField kind="count" class="short" value={s.restSeconds} onChange={n => n && saveSettings({ restSeconds: Math.round(n) })} /></Setting>
+        <Setting label="Rest timer" sub="Seconds, starts when you tick a set. Change it per exercise from its ⋯ menu."><NumField kind="count" class="short" value={s.restSeconds} onChange={n => n && saveSettings({ restSeconds: Math.round(n) })} /></Setting>
+        <Toggle label="Keep screen awake" sub={canKeepAwake() ? 'From your first set until you finish the workout' : 'This browser does not support it'} checked={s.keepAwake} onChange={v => saveSettings({ keepAwake: v })} />
       </section>
 
       <section class="section">

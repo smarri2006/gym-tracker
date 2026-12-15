@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import seedJson from '../data/seed.json';
 import * as DB from './db';
-import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise, Region, Seed, Session, Settings } from './types';
+import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise, ExercisePrefs, Region, Seed, Session, Settings, SidesMode } from './types';
 import { defaultSettings, applyConfig } from './logic/config';
 import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge';
 import { advance, currentDayType } from './logic/cycle';
 import { today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
 import { newEntry } from './logic/sets';
+import { defaultSide, sideGroup, sidesMode } from './logic/sides';
 
 export const seed = seedJson as unknown as Seed;
 export const regions: Region[] = seed.regions;
@@ -63,7 +64,8 @@ export async function init(): Promise<void> {
   state.diet = new Map(diet.map(d => [d.date, d]));
   state.bodyweight = bw.sort((a, b) => (a.date < b.date ? -1 : 1));
   const stored = await DB.kvGet<Settings>('settings');
-  if (stored) state.settings = { ...state.settings, ...stored, ranges: { ...state.settings.ranges, ...stored.ranges } };
+  const defaults = defaultSettings(seed.defaultTargets.ranges, seed.defaultTargets.optionalRegions);
+  state.settings = stored ? { ...defaults, ...stored, ranges: { ...defaults.ranges, ...stored.ranges } } : defaults;
   state.cycle = (await DB.kvGet<CycleState>('cycle')) ?? { index: 0 };
   state.lastBackupAt = (await DB.kvGet<string>('lastBackupAt')) ?? null;
   state.ready = true;
@@ -106,6 +108,20 @@ export async function saveExercise(e: Exercise) {
   await DB.put('exercises', e);
   notify();
 }
+export function prefsFor(id: string): ExercisePrefs { return state.settings.exercisePrefs[id] ?? {}; }
+/** Pass undefined for a field to go back to its default. */
+export async function savePrefs(id: string, patch: ExercisePrefs) {
+  const next = Object.fromEntries(Object.entries({ ...prefsFor(id), ...patch }).filter(([, v]) => v !== undefined && v !== ''));
+  const all = { ...state.settings.exercisePrefs, [id]: next as ExercisePrefs };
+  if (!Object.keys(next).length) delete all[id];
+  await saveSettings({ exercisePrefs: all });
+}
+export function sidesFor(id: string): SidesMode { return sidesMode(state.exercises.get(id), prefsFor(id)); }
+/** Matches entries that share an entry's side group (both sides vs one side). */
+export function sameSideAs(entry: Entry): (e: Entry) => boolean {
+  const mode = sidesFor(entry.exerciseId), group = sideGroup(entry, mode);
+  return e => sideGroup(e, mode) === group;
+}
 export async function toggleFavorite(id: string) {
   const e = state.exercises.get(id); if (!e) return;
   await saveExercise({ ...e, favorite: !e.favorite });
@@ -135,6 +151,13 @@ export function hasLoggedWork(s: Session): boolean {
   return s.entries.some(e => e.sets.some(x => x.done) || e.cardio?.done);
 }
 
+/** A fresh entry that starts on the side used last time. */
+export function makeEntry(ex: Exercise, extra = false): Entry {
+  const entry = newEntry(ex, extra);
+  const side = defaultSide([...state.sessions.values()], ex.id, ex.tracking === 'duration_distance' ? 'both' : sidesFor(ex.id));
+  return side ? { ...entry, side } : entry;
+}
+
 /** Today's session, built from the template if it does not exist yet (not saved until edited). */
 export function todaySession(): Session {
   const existing = state.sessions.get(state.today);
@@ -142,7 +165,7 @@ export function todaySession(): Session {
   const dayType = todayDayType();
   const tpl = state.templates.get(dayType);
   const entries: Entry[] = [];
-  for (const id of tpl?.main ?? []) { const ex = state.exercises.get(id); if (ex) entries.push(newEntry(ex)); }
+  for (const id of tpl?.main ?? []) { const ex = state.exercises.get(id); if (ex) entries.push(makeEntry(ex)); }
   const s: Session = { date: state.today, dayType, profile: state.settings.activeProfile, completed: false, entries, source: 'app' };
   state.sessions.set(s.date, s);
   return s;

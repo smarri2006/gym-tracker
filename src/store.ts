@@ -7,7 +7,7 @@ import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge'
 import { advance, currentDayType } from './logic/cycle';
 import { today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
-import { newEntry } from './logic/sets';
+import { newEntry, resizeUnstarted } from './logic/sets';
 import { defaultSide, sideGroup, sidesMode } from './logic/sides';
 
 export const seed = seedJson as unknown as Seed;
@@ -93,6 +93,16 @@ export async function saveSettings(patch: Partial<Settings>) {
   notify();
 }
 
+/** Change the default set count, and apply it to today's workout if nothing is logged in it yet. */
+export async function setDefaultSets(n: 2 | 3) {
+  await saveSettings({ defaultSets: n });
+  const s = state.sessions.get(state.today);
+  if (!s || s.completed) return;
+  resizeUnstarted(s, n);
+  if (await (await DB.db()).get('sessions', s.date)) await saveSession(s); // only persist if it was saved already
+  else notify();
+}
+
 export async function importConfig(raw: unknown): Promise<string[]> {
   const r = applyConfig(state.settings, raw);
   state.settings = r.settings;
@@ -153,7 +163,7 @@ export function hasLoggedWork(s: Session): boolean {
 
 /** A fresh entry that starts on the side used last time. */
 export function makeEntry(ex: Exercise, extra = false): Entry {
-  const entry = newEntry(ex, extra);
+  const entry = newEntry(ex, extra, state.settings.defaultSets === 2 ? 2 : 3);
   const side = defaultSide([...state.sessions.values()], ex.id, ex.tracking === 'duration_distance' ? 'both' : sidesFor(ex.id));
   return side ? { ...entry, side } : entry;
 }

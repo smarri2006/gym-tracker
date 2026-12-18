@@ -58,6 +58,16 @@ export function newEntry(ex: Exercise, extra = false, nSets = 3): Entry {
   return { uid: uid(), exerciseId: ex.id, sets: Array.from({ length: nSets }, emptySet), warmup: { weight: null, reps: null }, extra };
 }
 
+/** Give every strength entry `n` empty sets. Only for a session where nothing has been typed or ticked yet. */
+export function resizeUnstarted(s: Session, n: number): void {
+  if (hasStarted(s)) return;
+  for (const e of s.entries) {
+    if (e.cardio) continue;
+    const split = e.sets.some(x => x.split);
+    e.sets = Array.from({ length: n }, () => (split ? { ...emptySet(), split: { l: null, r: null } } : emptySet()));
+  }
+}
+
 /** Anything typed or ticked, even if it does not count as a logged set yet. */
 export function hasStarted(s: Session): boolean {
   return s.entries.some(e =>

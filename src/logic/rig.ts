@@ -11,20 +11,38 @@ export type V2 = [number, number];
 
 export const BODY = {
   torso: 120, // hip-joint centre to shoulder-joint centre
-  neck: 56, // shoulder line to head centre
+  neck: 52, // shoulder line to head centre
   shoulder: 46, // shoulder joint out from the midline
   hipJoint: 20,
   upperArm: 54, forearm: 60, hand: 30,
   thigh: 90, shin: 100, foot: 32, heel: 8,
-  head: { up: 23, fwd: 19, side: 16 }
+  head: { up: 20, fwd: 17, side: 14.5 }
 };
 /** Ankle to the sole, standing. */
 export const SOLE = 15;
 
-const RAD = { upperArm: [10, 7.5], forearm: [7.5, 5.5], hand: [5.5, 4.5], thigh: [15.5, 10], shin: [10, 6.5], foot: [6, 5], neck: [8, 8.5] } as const;
-/** Torso cross-sections: [s along the spine (0 hip, 1 shoulders), half width, half depth, forward offset]. */
+/** Muscled limb outlines: [position along the bone 0..1, radius]. Bellies for biceps, forearms, quads, calves. */
+const PROFILE = {
+  upperArm: [[0, 12], [0.38, 13], [0.75, 10.5], [1, 8]],
+  forearm: [[0, 9.5], [0.25, 10.8], [0.65, 8], [1, 6]],
+  thigh: [[0, 18.5], [0.35, 18.5], [0.75, 14], [1, 11]],
+  shin: [[0, 10.5], [0.28, 13], [0.65, 9], [1, 7]]
+} satisfies Record<string, [number, number][]>;
+const RAD = { hand: [6, 5.5], foot: [6.5, 5.5], neck: [11.5, 10], deltoid: 15 } as const;
+/**
+ * Torso cross-sections: [s along the spine (0 hip, 1 shoulders), half width, half depth, forward offset].
+ * Broad chest and lats over a narrow waist; the back line (depth minus offset) stays flat for benches.
+ */
 const RINGS: [number, number, number, number][] = [
-  [-0.13, 37, 21, -5], [0.04, 40, 23, -4], [0.3, 33, 19, 0], [0.58, 36, 22, 3], [0.82, 41, 24, 4], [1.0, 44, 19, 1], [1.1, 30, 13, -1]
+  [-0.13, 36, 22, -6], [0.04, 38, 24, -5], [0.3, 31, 19, 0], [0.58, 38, 23, 3.5], [0.8, 47, 26, 6], [0.97, 50, 21, 2.5], [1.1, 34, 15, -1.5]
+];
+/** Chest and ab lines on the front of the torso: [s, lateral fraction -1..1] polylines. */
+const CREASES: [number, number][][] = [
+  [[0.7, 0.04], [0.68, 0.34], [0.73, 0.62], [0.83, 0.8]],
+  [[0.7, -0.04], [0.68, -0.34], [0.73, -0.62], [0.83, -0.8]],
+  [[0.66, 0], [0.44, 0], [0.2, 0]],
+  [[0.53, -0.3], [0.53, 0.3]],
+  [[0.4, -0.28], [0.4, 0.28]]
 ];
 
 // ---------- vectors ----------
@@ -81,6 +99,8 @@ export interface Skeleton {
   legs: [Leg, Leg];
   at: (s: number, fwd?: number, lat?: number) => V3; // point on the torso frame
   frame: (s: number) => Frame3;
+  /** Point on the front surface of the torso at height s, lateral fraction q (-1..1), with its normal. */
+  surf: (s: number, q: number) => { p: V3; n: V3 };
 }
 
 function baseFrame(pitch: number, twist: number): Omit<Frame3, 'p'> {
@@ -120,6 +140,13 @@ export function solve(pose: Pose): Skeleton {
     return { p, u, f, r };
   };
   const at = (s: number, fwd = 0, lat = 0) => { const fr = frame(s); return add(add(fr.p, mul(fr.f, fwd)), mul(fr.r, lat)); };
+  const surf = (s: number, q: number) => {
+    let i = 0;
+    while (i < RINGS.length - 2 && RINGS[i + 1][0] < s) i++;
+    const [s0, w0, d0, o0] = RINGS[i], [s1, w1, d1, o1] = RINGS[i + 1], t = clamp((s - s0) / (s1 - s0));
+    const w = lerp(w0, w1, t), d = lerp(d0, d1, t), off = lerp(o0, o1, t), fr = frame(s), c = Math.sqrt(Math.max(0, 1 - q * q));
+    return { p: add(add(fr.p, mul(fr.f, off + d * c)), mul(fr.r, w * q)), n: norm(add(mul(fr.f, c), mul(fr.r, q))) };
+  };
   const rings = RINGS.map(([s, w, d, off]) => { const fr = frame(s); return { c: add(fr.p, mul(fr.f, off)), a: mul(fr.r, w), b: mul(fr.f, d) }; });
   const top = frame(1);
   const shrug = pose.shrug ?? 0;
@@ -152,13 +179,13 @@ export function solve(pose: Pose): Skeleton {
     rings, spineTop: top.p, neckTop: add(top.p, mul(hu, BODY.neck * 0.62)), head,
     arms: [arm(1, pose.armR, pose.handR), arm(-1, pose.armL ?? mirror(pose.armR), pose.handL ?? (pose.handR && ([pose.handR[0], pose.handR[1], -pose.handR[2]] as V3)))],
     legs: [leg(1, pose.legR, pose.footR), leg(-1, pose.legL ?? mirror(pose.legR), pose.footL ?? (pose.footR && ([pose.footR[0], pose.footR[1], -pose.footR[2]] as V3)))],
-    at, frame
+    at, frame, surf
   };
 }
 
 // ---------- drawing ----------
 export interface Camera { yaw: number; pitch: number }
-export type Tone = 'body' | 'prop' | 'pad' | 'metal' | 'cable' | 'floor';
+export type Tone = 'body' | 'crease' | 'prop' | 'pad' | 'metal' | 'cable' | 'floor';
 export interface Prim { d: string; tone: Tone; shade: number; depth: number; layer: number; w?: number }
 
 const r2 = (n: number) => Math.round(n * 10) / 10;
@@ -173,6 +200,15 @@ function closedSpline(pts: V2[]): string {
   }
   return d + 'Z';
 }
+/** Smooth open path through 2D points. */
+function openPath(pts: V2[]): string {
+  let d = `M${r2(pts[0][0])} ${r2(pts[0][1])}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    d += `C${r2(p1[0] + (p2[0] - p0[0]) / 6)} ${r2(p1[1] + (p2[1] - p0[1]) / 6)} ${r2(p2[0] - (p3[0] - p1[0]) / 6)} ${r2(p2[1] - (p3[1] - p1[1]) / 6)} ${r2(p2[0])} ${r2(p2[1])}`;
+  }
+  return d;
+}
 function hull(pts: V2[]): V2[] {
   const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const crossZ = (o: V2, a: V2, b: V2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -185,7 +221,7 @@ function hull(pts: V2[]): V2[] {
 export class Builder {
   prims: Prim[] = [];
   box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  private sx: V3; private sy: V3; private c: V3;
+  private sx: V3; private sy: V3; readonly c: V3;
   constructor(cam: Camera) {
     const ty = rad(cam.yaw), tp = rad(cam.pitch);
     this.c = [Math.sin(ty) * Math.cos(tp), Math.sin(tp), Math.cos(ty) * Math.cos(tp)];
@@ -220,6 +256,19 @@ export class Builder {
     const d = `M${pt(P, ra, nx, ny)}L${pt(Q, rb, nx, ny)}A${r2(rb)} ${r2(rb)} 0 0 0 ${pt(Q, rb, ux, uy)}A${r2(rb)} ${r2(rb)} 0 0 0 ${pt(Q, rb, -nx, -ny)}` +
       `L${pt(P, ra, -nx, -ny)}A${r2(ra)} ${r2(ra)} 0 0 0 ${pt(P, ra, -ux, -uy)}A${r2(ra)} ${r2(ra)} 0 0 0 ${pt(P, ra, nx, ny)}Z`;
     this.push(d, tone, depth, o.layer ?? 1, shade);
+  }
+  /** Limb with a muscle-belly outline: `prof` gives the radius along the bone. */
+  limb(a: V3, b: V3, prof: [number, number][], o: { bias?: number } = {}) {
+    const P = this.p(a), Q = this.p(b);
+    const dx = Q[0] - P[0], dy = Q[1] - P[1], l = Math.hypot(dx, dy);
+    const r0 = prof[0][1], r1 = prof[prof.length - 1][1];
+    if (l < 2) { this.capsule(a, b, Math.max(r0, r1), Math.max(r0, r1), 'body', o); return; }
+    const ux = dx / l, uy = dy / l, nx = -uy, ny = ux;
+    const at = (t: number, r: number, sgn: number): V2 => [P[0] + dx * t + nx * r * sgn, P[1] + dy * t + ny * r * sgn];
+    const pts: V2[] = [[P[0] - ux * r0 * 0.9, P[1] - uy * r0 * 0.9], ...prof.map(([t, r]) => at(t, r, 1)), [Q[0] + ux * r1 * 0.9, Q[1] + uy * r1 * 0.9], ...[...prof].reverse().map(([t, r]) => at(t, r, -1))];
+    this.grow(pts);
+    const depth = (this.depth(a) + this.depth(b)) / 2 + (o.bias ?? 0);
+    this.push(closedSpline(pts), 'body', depth, 1, depthShade(depth));
   }
   /** Projected 2x2 shape matrix of an ellipse/ellipsoid with the given semi-axis vectors. */
   private sigma(axes: V3[]): [number, number, number] {
@@ -286,21 +335,31 @@ export class Builder {
     this.grow(pts);
     const torsoDepth = this.depth(k.rings[3].c);
     this.push(closedSpline(pts), 'body', torsoDepth, 1, 0.62);
+    // chest and ab lines, where the front of the torso faces the camera
+    for (const line of CREASES) {
+      const sp = line.map(([s, q]) => k.surf(s, q));
+      if (sp.some(x => dot(x.n, this.c) < 0.12)) continue;
+      const pp = sp.map(x => this.p(x.p));
+      this.push(openPath(pp), 'crease', torsoDepth + 0.2, 1, 0.5, 1.5);
+    }
 
     this.capsule(k.spineTop, k.neckTop, RAD.neck[0], RAD.neck[1], 'body', { bias: -1, shade: 0.6 });
     const h = k.head;
     this.ellipsoid(h.c, [mul(h.u, BODY.head.up), mul(h.f, BODY.head.fwd), mul(h.r, BODY.head.side)], 'body', { bias: 2, shade: 0.72 });
-    // nose, so the facing direction reads in side views
-    this.capsule(add(h.c, add(mul(h.f, 14), mul(h.u, 1))), add(h.c, add(mul(h.f, 19), mul(h.u, -2))), 4, 3, 'body', { bias: 2.5, shade: 0.72 });
+    // small nose, so the facing direction reads in side views
+    this.capsule(add(h.c, add(mul(h.f, 13), mul(h.u, 0))), add(h.c, add(mul(h.f, 16.5), mul(h.u, -2.5))), 3, 2.4, 'body', { bias: 2.5, shade: 0.72 });
 
     for (const a of k.arms) {
-      this.capsule(a.s, a.e, RAD.upperArm[0], RAD.upperArm[1], 'body', { bias: 4 });
-      this.capsule(a.e, a.w, RAD.forearm[0], RAD.forearm[1], 'body', { bias: 4.5 });
+      this.limb(a.s, a.e, PROFILE.upperArm, { bias: 4 });
+      this.limb(a.e, a.w, PROFILE.forearm, { bias: 4.5 });
       this.capsule(a.w, a.h, RAD.hand[0], RAD.hand[1], 'body', { bias: 5 });
+      // deltoid cap over the top of the arm
+      const ad = norm(sub(a.e, a.s)), p1 = norm(Math.abs(ad[1]) < 0.9 ? cross(ad, [0, 1, 0]) : cross(ad, [1, 0, 0])), p2 = cross(ad, p1);
+      this.ellipsoid(add(add(a.s, mul(ad, 7)), mul(norm(sub(a.s, k.spineTop)), 2)), [mul(ad, RAD.deltoid + 3), mul(p1, RAD.deltoid - 1), mul(p2, RAD.deltoid - 1)], 'body', { bias: 4.2, shade: depthShade(this.depth(a.s) + 4.2) });
     }
     for (const l of k.legs) {
-      this.capsule(l.h, l.k, RAD.thigh[0], RAD.thigh[1], 'body', { bias: 3 });
-      this.capsule(l.k, l.a, RAD.shin[0], RAD.shin[1], 'body', { bias: 3.5 });
+      this.limb(l.h, l.k, PROFILE.thigh, { bias: 3 });
+      this.limb(l.k, l.a, PROFILE.shin, { bias: 3.5 });
       this.capsule(l.heel, l.toe, RAD.foot[0], RAD.foot[1], 'body', { bias: 3.8 });
     }
   }

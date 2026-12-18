@@ -345,6 +345,7 @@ textarea.text { resize: vertical; line-height: 1.4; }
 .form-anim { position: relative; display: block; width: 100%; padding: 8px; border-radius: var(--r); background: radial-gradient(120% 90% at 50% 30%, #17120d, var(--s1) 70%); }
 .form-anim svg { display: block; width: 100%; height: 240px; }
 .form-anim path { stroke: var(--s1); stroke-width: 2.2; stroke-linejoin: round; }
+.form-anim .fa-crease { fill: none; stroke: color-mix(in srgb, var(--accent) 50%, #1a0c00); stroke-linecap: round; }
 .form-anim .fa-prop { fill: #26231f; }
 .form-anim .fa-pad { fill: #3a3531; }
 .form-anim .fa-metal { fill: #8e877f; }

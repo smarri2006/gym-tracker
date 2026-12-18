@@ -131,6 +131,8 @@ export interface Settings {
   distanceUnit: 'km' | 'mi';
   weeklyGainThreshold: number | null;
   restSeconds: number;
+  /** Working sets each new exercise starts with. */
+  defaultSets: 2 | 3;
   /** Play the rest alarm through a media track so it can still sound with the app in the background. */
   backgroundAlarm: boolean;
   keepAwake: boolean;

@@ -6,7 +6,7 @@ import { movingAverage, weeklyChange } from '../src/logic/bodyweight';
 import { setFlags, suggestBump } from '../src/logic/safety';
 import { applyConfig, defaultSettings, profileForDate } from '../src/logic/config';
 import { mergeExercises, mergeTemplates } from '../src/logic/seedMerge';
-import { lastEntryFor, topSet, entryVolume } from '../src/logic/sets';
+import { lastEntryFor, topSet, entryVolume, newEntry, resizeUnstarted } from '../src/logic/sets';
 import { addDays } from '../src/logic/dates';
 import sample from '../data/sample-config.json';
 import { bank, seed, session, set } from './fixtures';
@@ -104,6 +104,21 @@ describe('sets', () => {
     expect(lastEntryFor(sessions, 'pec_dec', 'Gym A', '2026-01-05', undefined, bank)?.sets[0].weight).toBe(32);
     expect(lastEntryFor(sessions, 'pec_dec', 'Gym B', '2026-01-05', undefined, bank)?.sets[0].weight).toBe(60);
     expect(lastEntryFor(sessions, 'pec_dec', 'Gym A', '2026-01-02', undefined, bank)?.sets[0].weight).toBe(30);
+  });
+  it('starts new exercises with the chosen number of sets', () => {
+    const ex = bank.get('pec_dec')!;
+    expect(newEntry(ex).sets).toHaveLength(3);
+    expect(newEntry(ex, false, 2).sets).toHaveLength(2);
+    expect(defaultSettings({}, []).defaultSets).toBe(3);
+  });
+  it("resizes today's sets only while nothing is logged", () => {
+    const fresh = session('2026-01-09', [['pec_dec', [set(null, null, false), set(null, null, false), set(null, null, false)]]]);
+    fresh.entries[0].warmup = { weight: null, reps: null };
+    resizeUnstarted(fresh, 2);
+    expect(fresh.entries[0].sets).toHaveLength(2);
+    const started = session('2026-01-09', [['pec_dec', [set(30, 10), set(null, null, false), set(null, null, false)]]]);
+    resizeUnstarted(started, 2);
+    expect(started.entries[0].sets).toHaveLength(3);
   });
   it('top set and volume', () => {
     const e = sessions[0].entries[0];

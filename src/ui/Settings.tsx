@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { state, useStore, saveSettings, importConfig, exportBackup, restoreBackup, regions, seed, resetTemplate, setCycleIndex, saveTemplate } from '../store';
+import { state, useStore, saveSettings, setDefaultSets, importConfig, exportBackup, restoreBackup, regions, seed, resetTemplate, setCycleIndex, saveTemplate } from '../store';
 import type { SafetyCues, Settings } from '../types';
 import { NumField, Toggle, Setting, pickFile, saveBlob, toast, confirmDialog, pushSheet } from './common';
 import { Icon, type IconName } from './icons';
@@ -64,6 +64,11 @@ export function SettingsView() {
           <select class="select short" style={{ width: 'auto' }} value={st.cycle.index % seed.cycle.length} onChange={e => setCycleIndex(Number((e.target as HTMLSelectElement).value))}>
             {seed.cycle.map((d, i) => <option key={i} value={i}>{i + 1} · {st.templates.get(d)?.name ?? d}</option>)}
           </select>
+        </Setting>
+        <Setting label="Sets per exercise" sub="How many sets each exercise starts with. Add or remove sets during a workout as usual.">
+          <span class="seg" style={{ width: '120px' }}>
+            {([2, 3] as const).map(n => <button key={n} class={(s.defaultSets === 2 ? 2 : 3) === n ? 'on' : ''} aria-pressed={(s.defaultSets === 2 ? 2 : 3) === n} onClick={e => { e.preventDefault(); void setDefaultSets(n); }}>{n}</button>)}
+          </span>
         </Setting>
         <Setting label="Rest timer" sub="Seconds, starts when you tick a set. Change it per exercise from its ⋯ menu."><NumField kind="count" class="short" value={s.restSeconds} onChange={n => n && saveSettings({ restSeconds: Math.round(n) })} /></Setting>
         <Toggle label="Rest alarm in the background" sub="Rings even with the app closed or the phone locked, and on silent. While a rest runs, music from other apps pauses." checked={s.backgroundAlarm} onChange={v => saveSettings({ backgroundAlarm: v })} />

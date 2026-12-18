@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { MOTIONS, motionBox, motionFor, renderMotion, repPhase, type Motion, type MotionId } from '../src/logic/formMotions';
+import { BODY, ik, len, solve, sub, type V3 } from '../src/logic/rig';
+import { seed } from './fixtures';
+
+const ids = Object.keys(MOTIONS) as MotionId[];
+const dist = (a: V3, b: V3) => len(sub(a, b));
+
+describe('form motions', () => {
+  it('gives every exercise in the bank a motion', () => {
+    for (const ex of seed.exercises) expect(motionFor(ex), ex.id).not.toBeNull();
+  });
+  it('falls back on the name, then the main muscle, for custom exercises', () => {
+    expect(motionFor({ id: 'c1', name: 'Cable Hammer Curl', muscles: {}, tracking: 'weight_reps' })).toBe('hammer_curl');
+    expect(motionFor({ id: 'c2', name: 'Thing', muscles: { quads: 1, glutes: 0.5 }, tracking: 'weight_reps' })).toBe('goblet_squat');
+    expect(motionFor({ id: 'c3', name: 'Stairmaster', muscles: {}, tracking: 'duration_distance' })).toBe('walk');
+    expect(motionFor({ id: 'c4', name: 'Thing', muscles: {}, tracking: 'weight_reps' })).toBeNull();
+  });
+  it('draws every motion with finite paths and a stable view box', () => {
+    for (const id of ids) {
+      const [, , w, h] = motionBox(id);
+      expect(w > 100 && h > 100 && Number.isFinite(w + h), id).toBe(true);
+      for (let i = 0; i < 12; i++) {
+        const { prims } = renderMotion(id, i / 12);
+        expect(prims.length, id).toBeGreaterThan(15);
+        for (const p of prims) expect(/NaN|Infinity/.test(p.d), `${id} ${p.d.slice(0, 40)}`).toBe(false);
+      }
+    }
+  });
+  it('never stretches a bone', () => {
+    for (const id of ids) for (let i = 0; i < 8; i++) {
+      const m: Motion = MOTIONS[id];
+      const k = solve(m.pose(m.cycle ? i / 8 : repPhase(i / 8)));
+      for (const a of k.arms) {
+        expect(dist(a.s, a.e), id).toBeCloseTo(BODY.upperArm, 3);
+        expect(dist(a.e, a.w), id).toBeCloseTo(BODY.forearm, 3);
+      }
+      for (const l of k.legs) {
+        expect(dist(l.h, l.k), id).toBeCloseTo(BODY.thigh, 3);
+        expect(dist(l.k, l.a), id).toBeCloseTo(BODY.shin, 3);
+      }
+    }
+  });
+  it('reaches targets in range and stops short of ones out of range', () => {
+    const [, end] = ik([0, 0, 0], [60, -60, 0], 54, 60, [-1, 0, 0]);
+    expect(dist(end, [60, -60, 0])).toBeLessThan(1e-6);
+    const [, far] = ik([0, 0, 0], [500, 0, 0], 54, 60, [0, -1, 0]);
+    expect(far[0]).toBeCloseTo(114, 2);
+  });
+  it('goes there and back once per period', () => {
+    expect(repPhase(0)).toBe(0);
+    expect(repPhase(0.5)).toBe(1);
+    expect(repPhase(0.99)).toBe(0);
+    expect(repPhase(1.5)).toBe(1);
+  });
+});

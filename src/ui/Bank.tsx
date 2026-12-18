@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import type { Exercise, SidesMode, Strain, Tracking } from '../types';
 import { state, regions, regionById, saveExercise, toggleFavorite, bankList, sidesFor } from '../store';
+import { FormAnimation } from './FormAnimation';
+import { motionFor } from '../logic/formMotions';
 import { MuscleMap, highlightFill } from './MuscleMap';
 import { pushSheet, closeSheet, toast } from './common';
 import { addToSession, summarize } from './Today';
@@ -110,6 +112,7 @@ export function openExerciseDetail(id: string, date?: string) {
   pushSheet(state.exercises.get(id)?.name ?? 'Exercise', () => {
     const ex = state.exercises.get(id);
     if (!ex) return null;
+    const motion = motionFor(ex);
     const prim = Object.entries(ex.muscles).filter(([, w]) => w >= 1).map(([r]) => regionById.get(r)?.name ?? r);
     const sec = Object.entries(ex.muscles).filter(([, w]) => w > 0 && w < 1).map(([r]) => regionById.get(r)?.name ?? r);
     const history = [...state.sessions.values()]
@@ -122,6 +125,7 @@ export function openExerciseDetail(id: string, date?: string) {
           {ex.tracking === 'assisted_reps' && <span class="badge">Assisted</span>}
           <span class={`badge ${ex.strain === 'high' ? 'accent' : ''}`}>{label(ex.strain)} strain</span>
         </div>
+        {motion && <FormAnimation motion={motion} label={ex.name} />}
         {Object.keys(ex.muscles).length > 0 && (
           <div class="stack tight">
             <MuscleMap fillFor={highlightFill(ex.muscles)} />

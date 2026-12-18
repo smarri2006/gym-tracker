@@ -211,6 +211,10 @@ input[type='radio'] { accent-color: var(--accent); width: 20px; height: 20px; }
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 textarea.text { resize: vertical; line-height: 1.4; }
 .ex-body .seg { background: var(--s2); }
+.set-row button.idx { padding: 0; min-height: 44px; font-size: inherit; text-decoration: underline dotted var(--line-2); text-underline-offset: 4px; }
+.set-row.faulty .idx { color: var(--danger); font-style: normal; font-weight: 700; text-decoration: none; }
+.set-row.faulty input.num { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 70%, transparent); }
+.set-row .fault-note { grid-column: 2 / -1; font-size: 0.78rem; color: var(--danger); text-align: left; }
 .set-row .flag-note { grid-column: 2 / -1; font-size: 0.78rem; color: var(--accent-hi); }
 .tick { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid #3c3833; background: transparent; color: #57524d; display: grid; place-items: center; padding: 0; justify-self: center; }
 .tick.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

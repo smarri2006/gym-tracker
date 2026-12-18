@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
+import { state } from '../store';
+import { alarmTrackWav } from '../logic/alarmTrack';
 import { Icon } from './icons';
 
 let endsAt: number | null = null;
@@ -17,7 +19,42 @@ function unlockAudio() {
   } catch { audio = null; }
 }
 
+// ---------- background alarm ----------
+// Browsers pause timers and Web Audio once the app is hidden or the phone is locked, but a media
+// element that is already playing keeps going. So when a rest starts (from a tap, which lets us
+// play sound), we play one track that is silent for the rest time and then rings. iOS treats it
+// like music: it plays with the screen locked and on silent mode, and it pauses other audio.
+let track: HTMLAudioElement | null = null;
+let trackUrl: string | null = null;
+let trackPlaying = false;
+
+function playTrack(seconds: number) {
+  stopTrack();
+  if (!state.settings.backgroundAlarm || seconds <= 0) return;
+  try {
+    track ??= new Audio();
+    trackUrl = URL.createObjectURL(new Blob([alarmTrackWav(seconds)], { type: 'audio/wav' }));
+    track.src = trackUrl;
+    track.onended = () => { trackPlaying = false; fired = true; };
+    trackPlaying = true;
+    track.play().catch(() => { trackPlaying = false; });
+    const ms = navigator.mediaSession;
+    if (ms) {
+      ms.metadata = new MediaMetadata({ title: 'Rest timer', artist: 'GymTrack' });
+      ms.setActionHandler('pause', () => stopRest());
+      ms.setActionHandler('stop', () => stopRest());
+    }
+  } catch { trackPlaying = false; }
+}
+
+function stopTrack() {
+  if (track) { track.onended = null; track.pause(); track.removeAttribute('src'); track.load(); }
+  if (trackUrl) URL.revokeObjectURL(trackUrl);
+  trackUrl = null; trackPlaying = false;
+}
+
 function beep() {
+  if (trackPlaying) return; // the track rings on its own
   if (!audio) return;
   const t0 = audio.currentTime;
   for (let i = 0; i < 3; i++) {
@@ -33,10 +70,17 @@ function beep() {
 
 export function startRest(seconds: number) {
   unlockAudio();
-  duration = seconds; endsAt = Date.now() + seconds * 1000; fired = false; emit();
+  duration = seconds; endsAt = Date.now() + seconds * 1000; fired = false;
+  playTrack(seconds);
+  emit();
 }
-export function stopRest() { endsAt = null; emit(); }
-function adjust(delta: number) { if (endsAt) { endsAt = Math.max(Date.now() + 1000, endsAt + delta * 1000); fired = false; emit(); } }
+export function stopRest() { endsAt = null; stopTrack(); emit(); }
+function adjust(delta: number) {
+  if (!endsAt) return;
+  endsAt = Math.max(Date.now() + 1000, endsAt + delta * 1000); fired = false;
+  playTrack((endsAt - Date.now()) / 1000);
+  emit();
+}
 
 export function RestTimerBar() {
   const [, tick] = useState(0);

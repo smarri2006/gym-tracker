@@ -11,10 +11,10 @@ export function setFlags(set: SetRow, cues: SafetyCues): SetFlags {
   };
 }
 
-/** True when safety cues are on, bump suggestions are on, and every working set reached the rep cap. */
+/** True when safety cues are on, bump suggestions are on, and every set was a clean working set at the rep cap. */
 export function suggestBump(sets: SetRow[], ex: Exercise | undefined, cues: SafetyCues): boolean {
   if (!cues.enabled || !cues.suggestWeightBumpWhenAllSetsHitCap) return false;
   if (ex?.tracking === 'duration_distance') return false;
   const ws = sets.filter(s => isWorkingSet(s, ex));
-  return ws.length > 0 && ws.length === sets.length && ws.every(s => (s.reps ?? 0) >= cues.repCap);
+  return ws.length > 0 && ws.length === sets.length && ws.every(s => !s.fault && (s.reps ?? 0) >= cues.repCap);
 }

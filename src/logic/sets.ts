@@ -1,4 +1,4 @@
-import type { Entry, Exercise, SetRow, Session } from '../types';
+import type { Entry, Exercise, FaultReason, SetRow, Session } from '../types';
 import { isValidNumber } from './validate';
 
 /** A working set counts once it is marked done and has valid numbers for its tracking type. */
@@ -15,6 +15,16 @@ export function workingSets(entry: Entry, ex: Exercise | undefined): SetRow[] {
   return entry.sets.filter(s => isWorkingSet(s, ex));
 }
 
+/** Working sets with good reps: faulty sets are left out. Use for records, top sets and prefills. */
+export function cleanSets(entry: Entry, ex: Exercise | undefined): SetRow[] {
+  return workingSets(entry, ex).filter(s => !s.fault);
+}
+
+export const FAULT_LABELS: Record<FaultReason, string> = {
+  heavy: 'Weight too heavy', form: 'Form broke down', partial: 'Partial reps', other: 'Other'
+};
+export const isFaultReason = (v: unknown): v is FaultReason => typeof v === 'string' && v in FAULT_LABELS;
+
 /** Weight × reps. For one-side work this is the volume per side. */
 export function entryVolume(entry: Entry, ex: Exercise | undefined): number {
   if (ex?.tracking !== 'weight_reps') return 0;
@@ -28,7 +38,7 @@ export function compareWeight(a: number, b: number, ex: Pick<Exercise, 'tracking
 
 export function topSet(entry: Entry, ex: Exercise | undefined): SetRow | null {
   let best: SetRow | null = null;
-  for (const s of workingSets(entry, ex)) {
+  for (const s of cleanSets(entry, ex)) {
     const harder = best ? compareWeight(s.weight ?? 0, best.weight ?? 0, ex) : 1;
     if (!best || harder > 0 || (harder === 0 && (s.reps ?? 0) > (best.reps ?? 0))) best = s;
   }

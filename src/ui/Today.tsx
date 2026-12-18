@@ -1,10 +1,10 @@
 import { useRef, useState } from 'preact/hooks';
-import type { CardioLog, Entry, Exercise, Session, SetRow } from '../types';
+import type { CardioLog, Entry, Exercise, FaultReason, Session, SetRow } from '../types';
 import {
   state, seed, useStore, todaySession, saveSession, completeSession, reopenSession, setOverride,
   saveSettings, saveTemplate, todayDayType, hasLoggedWork, makeEntry, prefsFor, sameSideAs, sidesFor
 } from '../store';
-import { emptySet, lastEntryFor, workingSets } from '../logic/sets';
+import { FAULT_LABELS, cleanSets, emptySet, isFaultReason, lastEntryFor, workingSets } from '../logic/sets';
 import { entryRecords, priorSets, type SetRecord } from '../logic/records';
 import { fmtReps, isSplit, setSplitReps, sideGroup, splitDiffers, splitEntry, unsplitEntry } from '../logic/sides';
 import { setFlags, suggestBump } from '../logic/safety';
@@ -344,7 +344,9 @@ export function summarize(e: Entry, ex: Exercise | undefined): string {
     const c = e.cardio;
     return [c.minutes != null && `${fmtNum(c.minutes)} min`, c.distance != null && `${fmtNum(c.distance, 2)} ${state.settings.distanceUnit}`, c.avgHr != null && `${c.avgHr} bpm`].filter(Boolean).join(' · ');
   }
-  return workingSets(e, ex).map(s => (s.weight != null ? `${fmtNum(s.weight)}×${fmtReps(s)}` : `${fmtReps(s)} reps`)).join('  ');
+  return workingSets(e, ex)
+    .map(s => (s.weight != null ? `${fmtNum(s.weight)}×${fmtReps(s)}` : `${fmtReps(s)} reps`) + (s.fault ? ' (faulty)' : ''))
+    .join('  ');
 }
 
 function SideSwitch(props: { entry: Entry; onChange: () => void }) {
@@ -381,7 +383,8 @@ function SetsForm(props: {
   const cues = state.settings.safetyCues;
   const unit = state.settings.weightUnit;
   const weightLabel = ex.tracking === 'assisted_reps' ? `Assist` : ex.tracking === 'bodyweight_reps' ? `+${unit}` : unit;
-  const lastSets = last ? workingSets(last, ex) : [];
+  // Prefill from last time's good sets; fall back to all of them if every set was faulty.
+  const lastSets = last ? (cleanSets(last, ex).length ? cleanSets(last, ex) : workingSets(last, ex)) : [];
 
   const tick = (i: number) => {
     const s = entry.sets[i];
@@ -422,8 +425,10 @@ function SetsForm(props: {
         const f = setFlags(s, cues);
         const ref = lastSets[i] ?? lastSets[lastSets.length - 1];
         return (
-          <div class={`set-row ${s.done ? 'done' : ''}`} key={i}>
-            <span class="idx">{i + 1}</span>
+          <div class={`set-row ${s.done ? 'done' : ''} ${s.fault ? 'faulty' : ''}`} key={i}>
+            <button class="idx link-reset" aria-label={`Set ${i + 1} options${s.fault ? ', marked faulty' : ''}`} onClick={() => openSetMenu(entry, i, props.onChange)}>
+              {s.fault ? '!' : i + 1}
+            </button>
             <NumField kind="weight" value={s.weight} ariaLabel={`Set ${i + 1} weight`} placeholder={fmtNum(ref?.weight) || (ex.tracking === 'bodyweight_reps' ? '0' : '')}
               onChange={n => { s.weight = n; props.onChange(); }} />
             {split
@@ -441,6 +446,11 @@ function SetsForm(props: {
             <button class={`tick ${s.done ? 'on' : ''}`} aria-label={s.done ? `Untick set ${i + 1}` : `Tick set ${i + 1}`} aria-pressed={s.done} onClick={() => tick(i)}>
               <Icon name="check" size={20} stroke={2.4} />
             </button>
+            {s.fault && (
+              <button class="fault-note link-reset" onClick={() => openSetMenu(entry, i, props.onChange)}>
+                Faulty · {isFaultReason(s.fault) ? FAULT_LABELS[s.fault].toLowerCase() : 'not clean'}. Not used for records or next time's prefill.
+              </button>
+            )}
             {props.records[i] && <div class="pr-note"><Icon name="trophy" size={16} />{recordText(props.records[i]!, s, ex)}</div>}
             {(f.overCap || f.rirZero) && (
               <div class="flag-note">
@@ -465,6 +475,32 @@ function SetsForm(props: {
       </div>
     </div>
   );
+}
+
+/** Mark a set as faulty (reps happened, but were not good reps) or clear the mark. */
+function openSetMenu(entry: Entry, i: number, onChange: () => void) {
+  const s = entry.sets[i];
+  const pick = (reason: FaultReason | undefined) => {
+    if (reason) s.fault = reason; else delete s.fault;
+    onChange(); closeSheet(id);
+  };
+  const id = pushSheet(`Set ${i + 1}`, () => (
+    <div class="stack">
+      <p class="dim small" style={{ margin: 0 }}>
+        Mark it faulty if the reps weren't good. It still counts as a set, but it won't count toward records and won't be used to prefill next time.
+      </p>
+      <div class="list">
+        {(Object.keys(FAULT_LABELS) as FaultReason[]).map(r => (
+          <button key={r} class="item" aria-pressed={s.fault === r} onClick={() => pick(r)}>
+            <span class={`tick ${s.fault === r ? 'on' : ''}`} style={{ width: '24px', height: '24px' }}>{s.fault === r && <Icon name="check" size={14} stroke={2.6} />}</span>
+            <span class="item-main"><span class="item-title" style={{ fontSize: '1.05rem' }}>{FAULT_LABELS[r]}</span></span>
+          </button>
+        ))}
+      </div>
+      {s.fault && <button class="btn outline block" onClick={() => pick(undefined)}>Not faulty</button>}
+      {!s.done && <span class="muted small">Tick the set as well so it counts.</span>}
+    </div>
+  ));
 }
 
 function CardioForm(props: { entry: Entry; last: Entry | null; onChange: () => void }) {

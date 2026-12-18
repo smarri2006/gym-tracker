@@ -1,0 +1,47 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { MOTIONS, motionBox, renderMotion, type MotionId } from '../logic/formMotions';
+import { Icon } from './icons';
+
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Near limbs bright orange, far limbs darker. */
+const bodyFill = (shade: number) => `color-mix(in srgb, var(--accent) ${Math.round(55 + 45 * shade)}%, #1a0c00)`;
+
+/** Looping form demo: an orange mannequin with the muscle map's proportions. Tap to pause. */
+export function FormAnimation(props: { motion: MotionId; label: string }) {
+  const { motion } = props;
+  const box = useMemo(() => motionBox(motion), [motion]);
+  const [playing, setPlaying] = useState(() => !reducedMotion());
+  const [t, setT] = useState(0.3);
+  const pos = useRef(0.3);
+
+  useEffect(() => {
+    if (!playing) return;
+    const period = MOTIONS[motion].period * 1000;
+    const t0 = performance.now() - pos.current * period;
+    let raf = 0, last = 0;
+    const loop = (now: number) => {
+      if (now - last >= 33) { // ~30 fps is plenty and easier on the battery
+        last = now;
+        pos.current = ((now - t0) / period) % 1;
+        setT(pos.current);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, motion]);
+
+  const { prims } = renderMotion(motion, t);
+  return (
+    <button class="form-anim link-reset" onClick={() => setPlaying(!playing)} aria-pressed={!playing}
+      aria-label={`${props.label} form animation. ${playing ? 'Tap to pause' : 'Paused, tap to play'}`}>
+      <svg viewBox={box.join(' ')} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        {prims.map((p, i) => (
+          <path key={i} d={p.d} class={`fa-${p.tone}`}
+            style={p.tone === 'body' ? { fill: bodyFill(p.shade) } : p.w ? { strokeWidth: p.w } : undefined} />
+        ))}
+      </svg>
+      {!playing && <span class="fa-paused"><Icon name="chevronRight" size={18} stroke={2.4} />Paused</span>}
+    </button>
+  );
+}

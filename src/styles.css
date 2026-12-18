@@ -340,3 +340,14 @@ textarea.text { resize: vertical; line-height: 1.4; }
 .cue.link-reset { padding: 10px 12px; background: var(--s2); color: var(--text-2); width: 100%; }
 .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tip-quote { margin: 0; padding: 4px 0 4px 16px; border-left: 2px solid var(--accent); font-family: var(--serif); font-style: italic; font-size: 1.12rem; line-height: 1.5; color: var(--text); }
+
+/* ---------- form animation ---------- */
+.form-anim { position: relative; display: block; width: 100%; padding: 8px; border-radius: var(--r); background: radial-gradient(120% 90% at 50% 30%, #17120d, var(--s1) 70%); }
+.form-anim svg { display: block; width: 100%; height: 240px; }
+.form-anim path { stroke: var(--s1); stroke-width: 2.2; stroke-linejoin: round; }
+.form-anim .fa-prop { fill: #26231f; }
+.form-anim .fa-pad { fill: #3a3531; }
+.form-anim .fa-metal { fill: #8e877f; }
+.form-anim .fa-cable { fill: none; stroke: #6f6962; }
+.form-anim .fa-floor { fill: #17140f; stroke: none; }
+.fa-paused { position: absolute; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 2px; font-size: 0.75rem; color: var(--muted); }

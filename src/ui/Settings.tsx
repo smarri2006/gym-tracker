@@ -66,6 +66,7 @@ export function SettingsView() {
           </select>
         </Setting>
         <Setting label="Rest timer" sub="Seconds, starts when you tick a set. Change it per exercise from its ⋯ menu."><NumField kind="count" class="short" value={s.restSeconds} onChange={n => n && saveSettings({ restSeconds: Math.round(n) })} /></Setting>
+        <Toggle label="Rest alarm in the background" sub="Rings even with the app closed or the phone locked, and on silent. While a rest runs, music from other apps pauses." checked={s.backgroundAlarm} onChange={v => saveSettings({ backgroundAlarm: v })} />
         <Toggle label="Keep screen awake" sub={canKeepAwake() ? 'From your first set until you finish the workout' : 'This browser does not support it'} checked={s.keepAwake} onChange={v => saveSettings({ keepAwake: v })} />
       </section>
 

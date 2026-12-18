@@ -33,6 +33,9 @@ export interface Seed {
   cycle: string[];
 }
 
+/** Why a set was marked faulty: the reps happened, but they were not good reps. */
+export type FaultReason = 'heavy' | 'form' | 'partial' | 'other';
+
 /** Stored values are always numbers or null: raw text never reaches the DB. */
 export interface SetRow {
   weight: number | null;
@@ -41,6 +44,11 @@ export interface SetRow {
   done: boolean;
   /** One-side sets only: separate reps for left and right. `reps` then holds the lower one. */
   split?: { l: number | null; r: number | null };
+  /**
+   * Set when the reps were not clean (too heavy, form broke down, partials). A faulty set still
+   * counts as work done, but is left out of records, top sets, bump suggestions and prefills.
+   */
+  fault?: FaultReason;
 }
 export interface Warmup { weight: number | null; reps: number | null }
 export interface CardioLog {
@@ -123,6 +131,8 @@ export interface Settings {
   distanceUnit: 'km' | 'mi';
   weeklyGainThreshold: number | null;
   restSeconds: number;
+  /** Play the rest alarm through a media track so it can still sound with the app in the background. */
+  backgroundAlarm: boolean;
   keepAwake: boolean;
   exercisePrefs: Record<string, ExercisePrefs>;
   ranges: Record<string, [number, number]>;

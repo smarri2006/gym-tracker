@@ -15,6 +15,7 @@ export function defaultSettings(ranges: Record<string, [number, number]>, option
     distanceUnit: 'km',
     weeklyGainThreshold: null,
     restSeconds: 120,
+    backgroundAlarm: true,
     keepAwake: true,
     exercisePrefs: {},
     ranges: structuredClone(ranges),

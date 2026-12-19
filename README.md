@@ -4,14 +4,19 @@ A phone-first, offline-first Progressive Web App for logging workouts, ticking o
 checklist, and seeing weekly muscle coverage on a front/back body map.
 
 - Static site on GitHub Pages. No backend, no accounts, no analytics.
-- All data lives in IndexedDB on your device. Export a JSON backup from **More → Backup**.
+- All data lives in IndexedDB on your device. Export a JSON backup from **Settings → Export backup**.
 - Works fully offline after the first load. Install with Safari's **Share → Add to Home Screen**.
 
 ## Personal setup (stays on your phone)
 
 This repo holds only generic data (`data/seed.json`: exercises, muscle regions, day templates,
-default set ranges). Your own targets, checklist, gym profiles and import rules go in a private
-`my-config.json` that you import in **More → Setup → Import config**. See
+default set ranges). Your own targets, checklist and gym profiles come from a private config.
+
+The easy way, and the one to give anyone you share the app with: **Settings → Copy prompt**, paste
+it into any AI chat, answer its questions, copy the config it replies with, then **Settings → Paste
+config**. Each person's data stays on their own phone.
+
+Or write a `my-config.json` by hand and import it in **Settings → Import config file**. See
 `data/sample-config.json` for the shape (all sample values are fake).
 
 `my-config.json`, `*.xlsx`, `*.csv` and `backups/` are gitignored. Never commit them.
@@ -32,6 +37,8 @@ default set ranges). Your own targets, checklist, gym profiles and import rules 
 - **Swap / bank / quick add**: swap opens the bank pre-filtered to the same muscle, just today or
   permanent. Custom exercises map muscles by tapping the body map (tap once = primary 1.0,
   twice = secondary 0.5). History is keyed by exercise id, so swaps never lose history.
+- **Male or female body**: Settings → Gender (or `gender` in the config) picks the figure for the
+  muscle map and the form animations.
 - **Muscle map**: score per region = Σ working sets × muscle weight over the last 8 days.
   Under / in range / over colouring against editable ranges, gap alerts with swap suggestions.
 - **Cardio**: minutes, distance, optional average HR and a talk-test yes/no.

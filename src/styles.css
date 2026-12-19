@@ -220,6 +220,8 @@ textarea.text { resize: vertical; line-height: 1.4; }
 .tick.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .last-line { font-size: 0.82rem; color: var(--muted); }
 .last-line b { color: var(--text-2); font-weight: 500; }
+.setup-card ol.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
+textarea.prompt-text { font-size: 0.8rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.35; }
 .setup-card { background: linear-gradient(135deg, #1c1007, #0e0e0e 70%); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .done-card { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--r); background: var(--s1); }
 .done-card .icon { color: var(--accent); }
@@ -245,6 +247,7 @@ textarea.text { resize: vertical; line-height: 1.4; }
 .mm-deco { fill: var(--muscle-deco); stroke: #000; stroke-width: 0.5; stroke-opacity: 0.35; }
 .mm-tendon { fill: var(--tendon); opacity: 0.45; }
 .mm-bone { fill: var(--bone); }
+.mm-hair { fill: #2e221f; stroke: #000; stroke-width: 0.5; stroke-opacity: 0.5; }
 .mm-crease { fill: none; stroke: #000; stroke-opacity: 0.45; stroke-width: 0.7; stroke-linecap: round; pointer-events: none; }
 .mm-muscle { stroke: #000; stroke-width: 0.5; stroke-opacity: 0.35; transition: fill 0.25s, fill-opacity 0.25s; }
 .mm-muscle.tappable { cursor: pointer; }
@@ -346,6 +349,7 @@ textarea.text { resize: vertical; line-height: 1.4; }
 .form-anim svg { display: block; width: 100%; height: 240px; }
 .form-anim path { stroke: var(--s1); stroke-width: 2.2; stroke-linejoin: round; }
 .form-anim .fa-crease { fill: none; stroke: color-mix(in srgb, var(--accent) 50%, #1a0c00); stroke-linecap: round; }
+.form-anim .fa-hair { fill: color-mix(in srgb, var(--accent) 28%, #1a0c00); }
 .form-anim .fa-prop { fill: #26231f; }
 .form-anim .fa-pad { fill: #3a3531; }
 .form-anim .fa-metal { fill: #8e877f; }

@@ -7,6 +7,7 @@ const P: Record<string, JSX.Element> = {
   scale: <><rect x="3.5" y="4" width="17" height="16" rx="4" /><path d="M8.5 10a4.5 4.5 0 0 1 7 0M12 10.5l1.2-2" /></>,
   chart: <><path d="M4 19h16" /><path d="M5 15l4.5-4.5 3.5 3.5L19.5 7" /><path d="M15.5 7h4v4" /></>,
   more: <><circle cx="12" cy="12" r="9" /><circle cx="8" cy="12" r="0.6" fill="currentColor" /><circle cx="12" cy="12" r="0.6" fill="currentColor" /><circle cx="16" cy="12" r="0.6" fill="currentColor" /></>,
+  sliders: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   chevronLeft: <path d="M15 5l-7 7 7 7" />,
   chevronRight: <path d="M9 5l7 7-7 7" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,

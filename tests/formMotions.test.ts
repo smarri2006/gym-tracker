@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOTIONS, motionBox, motionFor, renderMotion, repPhase, type Motion, type MotionId } from '../src/logic/formMotions';
-import { BODY, ik, len, solve, sub, type V3 } from '../src/logic/rig';
+import { BODY, PHYSIQUES, ik, len, solve, sub, type Figure, type V3 } from '../src/logic/rig';
 import { seed } from './fixtures';
 
 const ids = Object.keys(MOTIONS) as MotionId[];
@@ -16,21 +16,21 @@ describe('form motions', () => {
     expect(motionFor({ id: 'c3', name: 'Stairmaster', muscles: {}, tracking: 'duration_distance' })).toBe('walk');
     expect(motionFor({ id: 'c4', name: 'Thing', muscles: {}, tracking: 'weight_reps' })).toBeNull();
   });
-  it('draws every motion with finite paths and a stable view box', () => {
+  it.each(['male', 'female'] as Figure[])('draws every motion with finite paths and a stable view box (%s)', figure => {
     for (const id of ids) {
-      const [, , w, h] = motionBox(id);
+      const [, , w, h] = motionBox(id, 14, figure);
       expect(w > 100 && h > 100 && Number.isFinite(w + h), id).toBe(true);
       for (let i = 0; i < 12; i++) {
-        const { prims } = renderMotion(id, i / 12);
+        const { prims } = renderMotion(id, i / 12, figure);
         expect(prims.length, id).toBeGreaterThan(15);
         for (const p of prims) expect(/NaN|Infinity/.test(p.d), `${id} ${p.d.slice(0, 40)}`).toBe(false);
       }
     }
   });
-  it('never stretches a bone', () => {
+  it.each(['male', 'female'] as Figure[])('never stretches a bone (%s)', figure => {
     for (const id of ids) for (let i = 0; i < 8; i++) {
       const m: Motion = MOTIONS[id];
-      const k = solve(m.pose(m.cycle ? i / 8 : repPhase(i / 8)));
+      const k = solve(m.pose(m.cycle ? i / 8 : repPhase(i / 8)), figure);
       for (const a of k.arms) {
         expect(dist(a.s, a.e), id).toBeCloseTo(BODY.upperArm, 3);
         expect(dist(a.e, a.w), id).toBeCloseTo(BODY.forearm, 3);
@@ -40,6 +40,16 @@ describe('form motions', () => {
         expect(dist(l.k, l.a), id).toBeCloseTo(BODY.shin, 3);
       }
     }
+  });
+  it('draws the female figure with narrower shoulders, wider hips and hair', () => {
+    const pose = MOTIONS.shrug.pose(0), m = solve(pose, 'male'), f = solve(pose, 'female');
+    const shoulders = (k: typeof m) => dist(k.arms[0].s, k.arms[1].s), hips = (k: typeof m) => dist(k.legs[0].h, k.legs[1].h);
+    expect(shoulders(f)).toBeLessThan(shoulders(m));
+    expect(hips(f)).toBeGreaterThan(hips(m));
+    expect(PHYSIQUES.female.body.upperArm).toBe(BODY.upperArm); // same bones, so every motion fits both
+    const tones = (fig: Figure) => renderMotion('shrug', 0, fig).prims.map(p => p.tone);
+    expect(tones('female')).toContain('hair');
+    expect(tones('male')).not.toContain('hair');
   });
   it('reaches targets in range and stops short of ones out of range', () => {
     const [, end] = ik([0, 0, 0], [60, -60, 0], 54, 60, [-1, 0, 0]);

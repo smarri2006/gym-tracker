@@ -27,8 +27,8 @@ export function DietView(props: { goSettings: () => void }) {
       <div class="view">
         <header><div class="over">Daily checklist</div><h1>Diet</h1></header>
         <div class="empty">
-          Your checklist, targets and supplements come from your private config file.
-          <button class="btn primary" onClick={props.goSettings}>Import config</button>
+          Your checklist, targets and supplements come from your setup. Set it up in Settings with any AI.
+          <button class="btn primary" onClick={props.goSettings}>Set up</button>
         </div>
       </div>
     );

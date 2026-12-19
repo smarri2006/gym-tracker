@@ -26,6 +26,21 @@ describe('setup prompt', () => {
   it('the sample config still imports without unknown-field warnings', () => {
     expect(applyConfig(base, sample).warnings).toEqual([]);
   });
+  it('lets people say they do not know, ask for a suggestion, skip, or track workouts only', () => {
+    expect(SETUP_PROMPT).toContain('"I don\'t know" or "suggest one", or skip it');
+    expect(SETUP_PROMPT).toContain('ask only for what you need to make a good suggestion');
+    expect(SETUP_PROMPT).toMatch(/workouts only, skip the questions marked \(diet\) and set "trackDiet" to false/);
+    expect(SETUP_PROMPT.match(/^\d+\. \(diet\)/gm)).toHaveLength(5);
+  });
+  it('reads trackDiet, and keeps diet tracking on by default', () => {
+    expect(base.trackDiet).toBe(true);
+    const off = applyConfig(base, { trackDiet: false, gymProfiles: ['Home'] });
+    expect(off.warnings).toEqual([]);
+    expect(off.settings.trackDiet).toBe(false);
+    expect(off.settings.targets).toEqual(base.targets);
+    expect(applyConfig(off.settings, {}).settings.trackDiet).toBe(false);
+    expect(applyConfig(base, { trackDiet: 'no' }).warnings).toEqual(['Ignored "trackDiet": use true or false.']);
+  });
   it('flags unknown fields', () => {
     expect(applyConfig(base, { targetz: {} }).warnings).toEqual(['Ignored unknown field "targetz".']);
   });

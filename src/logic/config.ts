@@ -23,6 +23,7 @@ export function defaultSettings(ranges: Record<string, [number, number]>, option
     ranges: structuredClone(ranges),
     optionalRegions: [...optional],
     showWater: false,
+    trackDiet: true,
     configImported: false
   };
 }
@@ -35,7 +36,7 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 export interface ConfigResult { settings: Settings; bodyweight: BodyweightEntry[]; warnings: string[] }
 
 /** Top-level config keys applyConfig reads. Anything else is reported, so a typo is not silently dropped. */
-export const CONFIG_KEYS = ['_readme', 'gender', 'targets', 'safetyCues', 'gymProfiles', 'importRules', 'dietChecklist', 'bodyweight'];
+export const CONFIG_KEYS = ['_readme', 'gender', 'trackDiet', 'targets', 'safetyCues', 'gymProfiles', 'importRules', 'dietChecklist', 'bodyweight'];
 
 /** Reads a gender answer ("female", "Woman", "F", ...); undefined when it is neither. */
 export function parseGender(v: unknown): Settings['gender'] | undefined {
@@ -56,6 +57,11 @@ export function applyConfig(current: Settings, raw: unknown): ConfigResult {
   if (c.gender !== undefined) {
     const g = parseGender(c.gender);
     if (g) s.gender = g; else warnings.push('Ignored "gender": use "male" or "female".');
+  }
+
+  if (c.trackDiet !== undefined) {
+    if (typeof c.trackDiet === 'boolean') s.trackDiet = c.trackDiet;
+    else warnings.push('Ignored "trackDiet": use true or false.');
   }
 
   const t = obj(c.targets);

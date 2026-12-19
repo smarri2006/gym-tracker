@@ -1,5 +1,5 @@
-// Generates the app icons: a black-and-white dumbbell in true isometric view, rendered
-// with a tiny signed-distance-field ray marcher. No dependencies; writes RGB PNGs.
+// Generates the app icons: a silver dumbbell in true isometric view on a dark grey background,
+// rendered with a tiny signed-distance-field ray marcher. No dependencies; writes RGB PNGs.
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
@@ -68,7 +68,7 @@ const VIEW = Math.max(B.w, B.h) / FILL; // world units across the whole icon
 // ---------- lighting ----------
 const KEY = norm([-0.35, 1.0, 0.55]);   // mostly from above, a little from the front-left
 const FILLL = norm([1.0, 0.25, -0.2]);  // weak fill from the right
-const RIM = norm([0.4, 0.6, -1.0]);     // from behind, to separate the silhouette from black
+const RIM = norm([0.4, 0.6, -1.0]);     // from behind, to separate the silhouette from the background
 
 function normal(p) {
   const e = 0.0015;
@@ -97,12 +97,12 @@ function ao(p, n) {
   return clamp(1 - 2.2 * occ);
 }
 
-// Returns grey level in [0,1] for one orthographic ray, or -1 on a miss.
+// Returns an [r, g, b] colour in [0,1] for one orthographic ray, or null on a miss.
 function trace(sx, sy) {
   const origin = add(add(mul(RIGHT, sx), mul(UP, sy)), mul(FWD, -3));
   // jump to the bounding sphere
   const b = dot(origin, FWD), c = dot(origin, origin) - BOUND * BOUND, disc = b * b - c;
-  if (disc < 0) return -1;
+  if (disc < 0) return null;
   let t = -b - Math.sqrt(disc);
   const tEnd = -b + Math.sqrt(disc);
   for (let i = 0; i < 160 && t < tEnd; i++) {
@@ -111,20 +111,45 @@ function trace(sx, sy) {
     if (d < 0.0004) return shade(p);
     t += d * 0.9;
   }
-  return -1;
+  return null;
 }
+// A soft photo-studio surround for the metal to reflect: a bright ceiling with a softbox at the
+// key light, a dark band at the horizon and a dim floor. Polished metal is mostly this reflection.
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+function studio(r) {
+  const y = r[1];
+  let e = y > 0 ? 0.5 + 0.55 * smooth(0, 0.9, y) : 0.2 + 0.12 * smooth(-1, 0, y);
+  e -= 0.2 * Math.exp(-((y - 0.04) ** 2) / 0.006);          // horizon line, gives the chrome edge
+  e += 1.3 * Math.pow(Math.max(dot(r, KEY), 0), 24);        // softbox
+  e += 0.35 * Math.pow(Math.max(dot(r, FILLL), 0), 10);     // side panel
+  return Math.max(e, 0);
+}
+const TINT = [0.9, 0.93, 0.98]; // a cool silver, not a neutral grey
 function shade(p) {
   const n = normal(p), v = mul(FWD, -1);
   const occ = ao(p, n);
-  const kd = Math.max(dot(n, KEY), 0) * softShadow(add(p, mul(n, 0.002)), KEY);
-  const fd = Math.max(dot(n, FILLL), 0);
+  const sh = softShadow(add(p, mul(n, 0.002)), KEY);
+  const r = sub(mul(n, 2 * dot(n, v)), v);                  // reflected view ray
+  const kd = Math.max(dot(n, KEY), 0) * sh;
+  const fres = Math.pow(1 - Math.max(dot(n, v), 0), 4);
   const h = norm(add(KEY, v));
-  const spec = Math.pow(Math.max(dot(n, h), 0), 60) * (kd > 0 ? 1 : 0);
-  const fres = Math.pow(1 - Math.max(dot(n, v), 0), 3);
-  const rim = Math.pow(Math.max(dot(n, RIM), 0), 2) * 0.35;
-  let g = 0.03 + 1.05 * kd + 0.12 * fd + 0.7 * spec + 0.2 * fres + rim;
-  g *= 0.3 + 0.7 * occ;
-  return clamp(g / (1 + 0.35 * g) * 1.35); // soft shoulder so highlights reach white
+  const spec = Math.pow(Math.max(dot(n, h), 0), 90) * sh;
+  const rim = Math.pow(Math.max(dot(n, RIM), 0), 2) * 0.25;
+  // the softbox is blocked where the key light is shadowed
+  const refl = studio(r) * (0.55 + 0.45 * sh);
+  const g = (0.06 + 0.3 * kd + (0.72 + 0.2 * fres) * refl + 0.9 * spec + rim) * (0.35 + 0.65 * occ);
+  return TINT.map(c => {
+    const x = g * c;
+    return clamp(Math.pow(x / (1 + 0.3 * x) * 1.3, 1 / 1.1)); // soft shoulder so highlights reach white
+  });
+}
+
+// Dark grey, a touch lighter behind the dumbbell so it doesn't sit on a flat slab.
+const BG_EDGE = [0x24, 0x25, 0x28], BG_MID = [0x37, 0x38, 0x3c];
+function background(u, v) {
+  const d = Math.min(Math.hypot(u, v + 0.04) / 0.72, 1);
+  const t = d * d * (3 - 2 * d);
+  return BG_MID.map((m, i) => (m + (BG_EDGE[i] - m) * t) / 255);
 }
 
 // ---------- PNG ----------
@@ -143,15 +168,14 @@ function png(size) {
   for (let y = 0; y < size; y++) {
     raw[y * (size * 3 + 1)] = 0;
     for (let x = 0; x < size; x++) {
-      let sum = 0;
+      const sum = [0, 0, 0];
       for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
         const u = (x + (sx + 0.5) / S) / size - 0.5, v = 0.5 - (y + (sy + 0.5) / S) / size;
-        const g = trace(B.cx + u * VIEW, B.cy + v * VIEW);
-        sum += g < 0 ? 0 : g; // background is pure black
+        const c = trace(B.cx + u * VIEW, B.cy + v * VIEW) ?? background(u, v);
+        for (let i = 0; i < 3; i++) sum[i] += c[i];
       }
-      const grey = Math.round(255 * Math.pow(sum / (S * S), 1 / 1.15));
       const o = y * (size * 3 + 1) + 1 + x * 3;
-      raw[o] = raw[o + 1] = raw[o + 2] = grey;
+      for (let i = 0; i < 3; i++) raw[o + i] = Math.round(255 * sum[i] / (S * S));
     }
   }
   const ihdr = Buffer.alloc(13);

@@ -148,6 +148,8 @@ export interface Settings {
   ranges: Record<string, [number, number]>;
   optionalRegions: string[];
   showWater: boolean;
+  /** Off for people who only track workouts: hides the Diet tab and diet targets. */
+  trackDiet: boolean;
   configImported: boolean;
 }
 

@@ -6,6 +6,7 @@
 
 export const EXAMPLE_CONFIG = {
   gender: 'female',
+  trackDiet: true,
   targets: { calories: 2400, proteinG: 140, waterGoalMl: 3000 },
   safetyCues: { enabled: true, repCap: 12, flagRirZero: true, breathingReminder: true, suggestWeightBumpWhenAllSetsHitCap: true },
   gymProfiles: ['Home gym'],
@@ -22,27 +23,33 @@ export const EXAMPLE_CONFIG = {
 
 export const MEALS = ['morning', 'breakfast', 'snack', 'lunch', 'dinner', 'lunch_dinner', 'night'];
 
-export const SETUP_PROMPT = `I use a gym and diet tracker app that is set up from a JSON config. Help me write mine.
+export const SETUP_PROMPT = `I use a workout tracker app, with optional diet tracking, that is set up from a JSON config. Help me write mine.
 
-Interview me first. Ask a few short questions at a time and wait for my answers. Don't write the JSON until we've covered everything. If I skip a question, leave that part out.
+How to interview me:
+- Ask a few short questions at a time and wait for my answers. Don't write the JSON until we've covered everything.
+- I can answer any question, say "I don't know" or "suggest one", or skip it.
+- If I don't know or ask you to suggest: ask only for what you need to make a good suggestion, and never again for anything I've already told you. Then suggest a value, say in one line how you got it, and let me accept or change it.
+- If I skip a question, leave that part out. The app works without it, and I can change everything later in its Settings.
+
+Start by asking whether I want to track workouts only, or workouts and diet. If workouts only, skip the questions marked (diet) and set "trackDiet" to false.
 
 Ask me about:
 1. My gender, male or female. The app uses it to pick the body shown in its muscle map and exercise animations.
 2. Units: kg or lb, for lifting and for bodyweight.
-3. My current bodyweight (optional). If I give it, add it as one bodyweight entry dated today (ask me the date if you don't know it).
-4. My goal (build muscle, lose fat or maintain), age, height and how active I am. Use these, with my gender, to suggest a daily calorie target and a daily protein target in grams. Show me the numbers and how you got them, and let me change them.
-5. A daily water goal in ml (optional).
-6. A weekly weight-gain alert: how much gain per week, in my unit, the app should point out (optional).
-7. The gyms I train at. Each one becomes a gym profile, so history on different equipment isn't mixed. At least one.
-8. Safety cues: whether I want the app to flag sets past a rep cap and sets with 0 reps in reserve, remind me to breathe, and suggest a weight increase when every set reaches the cap. Which rep cap to use (12 if I'm not sure).
-9. What I eat on a normal day, meal by meal. For each regular food: a short label, its meal, and kcal and protein (g) per serving. Estimate the numbers for me and let me correct them. If I want a limit on how much of a food I have at once, add maxPerSitting.
-10. Which meals I'd rather type in each day instead of ticking from a list.
-11. Supplements I take, and which of them are optional.
+3. My current bodyweight. If I give it, add it as one bodyweight entry dated today (ask me the date if you don't know it). It also helps you suggest targets below.
+4. The gyms I train at. Each one becomes a gym profile, so history on different equipment isn't mixed.
+5. Safety cues: whether I want the app to flag sets past a rep cap and sets with 0 reps in reserve, remind me to breathe, and suggest a weight increase when every set reaches the cap. Rep cap: suggest 12 if I'm not sure.
+6. A weekly weight-gain alert: the app points it out when I gain faster than this per week, in my unit. To suggest one, ask my goal; for building muscle, about 0.5% of bodyweight per week.
+7. (diet) A daily calorie target and a daily protein target in grams. If I don't have them, ask my goal (build muscle, lose fat or maintain), age, height, bodyweight and how active I am. Estimate calories with the Mifflin-St Jeor equation times an activity factor, then add about 250 kcal to build muscle or take off about 400 to lose fat. Suggest protein at about 1.6-2.2 g per kg of bodyweight. Round the numbers and show me the working.
+8. (diet) A daily water goal in ml. To suggest one, about 30-35 ml per kg of bodyweight.
+9. (diet) What I eat on a normal day, meal by meal. For each regular food: a short label, its meal, and kcal and protein (g) per serving. Estimate the numbers for me and let me correct them. If I want a limit on how much of a food I have at once, add maxPerSitting.
+10. (diet) Which meals I'd rather type in each day instead of ticking from a list.
+11. (diet) Supplements I take, and which of them are optional.
 
 Then reply with the whole config in one \`\`\`json code block. Follow this format exactly:
-- Use only the keys in the example below. Leave out any section I didn't answer.
+- Use only the keys in the example below. Leave out any section I skipped; for workouts only, leave out "targets" and "dietChecklist".
 - Numbers are plain numbers: no units, no quotes. Dates are "YYYY-MM-DD".
-- "gender" is "male" or "female".
+- "gender" is "male" or "female". "trackDiet" is true or false.
 - "meal" is one of: ${MEALS.join(', ')}.
 - Each "id" is short, lowercase with underscores, and unique.
 - No comments in the JSON.

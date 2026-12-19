@@ -20,7 +20,7 @@ export function BodyView() {
   const weekly = weeklyChange(entries, st.today);
   const slope = trendSlope(entries, st.today);
   const thr = st.settings.weeklyGainThreshold;
-  const trim = thr != null && weekly != null && weekly > thr ? mostFlexibleItem(st.settings.diet.items) : undefined;
+  const trim = st.settings.trackDiet && thr != null && weekly != null && weekly > thr ? mostFlexibleItem(st.settings.diet.items) : undefined;
   const loggedToday = entries.some(e => e.date === st.today);
 
   const origin = recent[0]?.date ?? st.today;

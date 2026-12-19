@@ -73,7 +73,7 @@ export function TodayView(props: { goSettings: () => void }) {
         <div class="setup-card">
           <div class="over" style={{ color: 'var(--accent-hi)' }}>Getting started</div>
           <h3>Make it yours</h3>
-          <div class="dim small">Answer a few questions in any AI chat to set your targets, diet checklist and gym profiles. It all stays on this phone.</div>
+          <div class="dim small">Answer a few questions in any AI chat to set up your gyms, units and, if you want, diet targets. Not sure of a number? It suggests one. It all stays on this phone.</div>
           <button class="btn primary sm" style={{ alignSelf: 'flex-start' }} onClick={props.goSettings}>Set up</button>
         </div>
       )}

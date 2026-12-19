@@ -1,4 +1,4 @@
-# Gym + Diet Tracker
+# Workouts
 
 A phone-first, offline-first Progressive Web App for logging workouts, ticking off a daily diet
 checklist, and seeing weekly muscle coverage on a front/back body map.
@@ -14,7 +14,10 @@ default set ranges). Your own targets, checklist and gym profiles come from a pr
 
 The easy way, and the one to give anyone you share the app with: **Settings → Copy prompt**, paste
 it into any AI chat, answer its questions, copy the config it replies with, then **Settings → Paste
-config**. Each person's data stays on their own phone.
+config**. Any answer can be "I don't know" (the AI asks what it needs and suggests a value) or
+skipped, and people who only want to track workouts can leave out the diet part, which hides the
+Diet tab (`"trackDiet": false`, or **Settings → Diet tracking**). Each person's data stays on their
+own phone.
 
 Or write a `my-config.json` by hand and import it in **Settings → Import config file**. See
 `data/sample-config.json` for the shape (all sample values are fake).

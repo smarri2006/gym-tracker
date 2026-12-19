@@ -23,8 +23,12 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
 
 ## Features
 
-- **Today**: 8-day cycle (chest/back, legs/abs, arms/shoulders, cardio, ×2 minus cardio, rest) that
-  advances when you finish a workout; "Change day" to do another day instead. Working sets with
+- **Your split**: Settings → Split. Name it, order the rotation, repeat days, add rest days, create
+  days and pick their exercises from the bank, or start from a preset (push/pull/legs, upper/lower,
+  full body, body part). The default is an 8-day Arnold-style cycle (chest/back, legs/abs,
+  arms/shoulders, cardio, ×2 minus cardio, rest).
+- **Today**: the next day of your split, advancing when you finish a workout; "Change day" to do
+  another day instead. Working sets with
   weight, reps, RIR (0-3), optional warmup, prefills from the last session in the same gym profile
   and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set, with an
   optional time per exercise. The screen stays awake from your first set until you finish.
@@ -48,6 +52,12 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
   per-sitting caps, water counter, day history and a streak.
 - **Bodyweight**: log, 7-day average, trend line, weekly-gain alert.
 - **Progress**: top-set weight and volume per exercise, per-profile filter, muscle volume per cycle.
+- **Past workouts with AI**: Settings → Bring in your history. Copy the prompt into any AI chat and
+  share old logs in any form (spreadsheets, notes, screenshots). The AI matches exercises to the
+  bank, fixes typos, sorts out one-side exercises, checks odd numbers with you, works out your split
+  and replies with one JSON. Paste it to see a summary before anything is saved: workouts, new
+  exercises, bodyweight, and the split it found, which you can take as yours. Pasting the same data
+  twice adds nothing.
 - **xlsx import** of an old tracker: map sheets to day types, review names, preview, idempotent commit.
 
 ## Development

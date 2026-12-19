@@ -10,6 +10,7 @@ import { emptyDietDay } from './logic/diet';
 import { newEntry, resizeUnstarted } from './logic/sets';
 import { defaultSide, sideGroup, sidesMode } from './logic/sides';
 import { cleanSplit, defaultSplit, editRotation, newDayId, presetSplit, splitDays, type Preset, type RotationEdit } from './logic/splits';
+import type { HistoryPlan, PlanContext, PromptContext } from './logic/historyImport';
 
 export const seed = seedJson as unknown as Seed;
 export const regions: Region[] = seed.regions;
@@ -258,6 +259,41 @@ export async function importSessions(list: Session[]) {
   await DB.putMany('sessions', list);
   for (const s of list) state.sessions.set(s.date, s);
   notify();
+}
+
+// ---------- past workouts ----------
+/** What the history prompt tells the AI about this app. */
+export function historyPromptContext(): PromptContext {
+  const st = state.settings;
+  return {
+    bank: bankList(), regionIds: regions.map(r => r.id), unit: st.weightUnit, distanceUnit: st.distanceUnit,
+    gyms: st.gymProfiles, split: { name: state.split.name, days: state.split.days.map(d => (d === 'rest' ? 'Rest' : state.templates.get(d)?.name ?? d)) }
+  };
+}
+/** What the planner checks pasted history against. Unstarted sessions don't count as logged. */
+export function historyPlanContext(): PlanContext {
+  const st = state.settings;
+  return {
+    bank: bankList(), templates: [...state.templates.values()], split: state.split,
+    sessions: [...state.sessions.values()].filter(s => s.completed || hasLoggedWork(s)), bodyweight: state.bodyweight,
+    regionIds: new Set(regions.map(r => r.id)), unit: st.weightUnit, gyms: st.gymProfiles,
+    activeProfile: st.activeProfile, rules: st.importRules.profileByDate, today: state.today
+  };
+}
+/** Save a planned history import. */
+export async function importHistory(plan: HistoryPlan) {
+  if (plan.exercises.length) { await DB.putMany('exercises', plan.exercises); for (const e of plan.exercises) state.exercises.set(e.id, e); }
+  const tpl = [...plan.templates, ...(plan.split ? plan.splitTemplates : [])];
+  if (tpl.length) { await DB.putMany('templates', tpl); for (const t of tpl) state.templates.set(t.id, t); }
+  if (plan.gyms.length) {
+    state.settings = { ...state.settings, gymProfiles: [...state.settings.gymProfiles, ...plan.gyms] };
+    await DB.kvSet('settings', state.settings);
+  }
+  for (const e of plan.bodyweight) await putBodyweight(e, false);
+  if (plan.sessions.length) await DB.putMany('sessions', plan.sessions);
+  for (const s of plan.sessions) state.sessions.set(s.date, s);
+  if (plan.split) await saveSplit(plan.split, plan.splitIndex);
+  else notify();
 }
 
 // ---------- diet / bodyweight ----------

@@ -356,3 +356,4 @@ textarea.prompt-text { font-size: 0.8rem; font-family: ui-monospace, SFMono-Regu
 .form-anim .fa-cable { fill: none; stroke: #6f6962; }
 .form-anim .fa-floor { fill: #17140f; stroke: none; }
 .fa-paused { position: absolute; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 2px; font-size: 0.75rem; color: var(--muted); }
+.setup-card.alt { background: linear-gradient(135deg, #15110c, #0e0e0e 70%); }

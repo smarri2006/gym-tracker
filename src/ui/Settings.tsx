@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useStore, saveSettings, setDefaultSets, importConfig, exportBackup, restoreBackup, regions, seed, setCycleIndex } from '../store';
 import { openSplitEditor } from './SplitEditor';
+import { HistoryCard } from './HistoryImport';
 import type { SafetyCues, Settings } from '../types';
 import { NumField, Toggle, Setting, pickFile, saveBlob, toast, confirmDialog, pushSheet, closeSheet } from './common';
 import { Icon, type IconName } from './icons';
@@ -35,12 +36,13 @@ export function SettingsView() {
       </header>
 
       <SetupCard done={s.configImported} />
+      <HistoryCard />
 
       <section class="section">
         <span class="label">Your data</span>
         <div class="list">
           <Row icon="file" title="Import config file" sub={s.configImported ? 'Imported. Import again to update.' : 'A .json config file, if you already have one'} onClick={importCfg} />
-          <Row icon="upload" title="Import workouts" sub="From your old .xlsx tracker" onClick={() => openXlsxImport()} />
+          <Row icon="upload" title="Import .xlsx tracker" sub="Workouts from a spreadsheet laid out like the original tracker" onClick={() => openXlsxImport()} />
           <Row icon="download" title="Export backup" sub={`Last backup: ${st.lastBackupAt ? fmtDate(st.lastBackupAt.slice(0, 10)) : 'never'}`} onClick={async () => {
             const blob = await exportBackup();
             await saveBlob(blob, `gym-tracker-backup-${st.today}.json`);

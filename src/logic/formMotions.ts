@@ -554,12 +554,12 @@ export const MOTIONS = {
   },
   back_extension: {
     cam: Q, period: 3,
-    pose: p => ({ hip: O, pitch: lerp(140, 46, p), head: lerp(10, -4, p), legR: bones(dir(-0.72, -0.7, 0.07)), armR: { body: [0.86, 26, -18], hint: [0, -1, 0.5] } }),
+    pose: p => ({ hip: O, pitch: lerp(132, 46, p), head: lerp(16, -4, p), legR: bones(dir(-0.72, -0.7, 0.07)), armR: { body: [0.86, 26, -18], hint: [0, -1, 0.5] } }),
     props: (k, b) => {
       const l = dir(-0.72, -0.7, 0), f = dir(0.7, -0.72, 0);
       const c = add(add(O, mul(l, 28)), mul(f, 26)); b.beam(add(c, mul(l, -22)), add(c, mul(l, 22)), 30, 14, 'pad');
       const a = k.legs[0].a; roller(b, add([a[0], a[1], 0], mul(f, -16)), 8, 30);
-      const t = k.legs[0].toe, fy = t[1] - 30;
+      const t = k.legs[0].toe, fy = t[1] - 62;
       b.beam(add([t[0], t[1], 0], mul(l, 12)), add([c[0], c[1], 0], mul(f, 10)), 6, 8);
       b.beam([t[0] - 10, t[1] - 8, 0], [t[0] - 10, fy, 0], 6, 8); floor(b, fy);
     }

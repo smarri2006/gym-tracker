@@ -11,12 +11,12 @@ export type V2 = [number, number];
 
 export const BODY = {
   torso: 120, // hip-joint centre to shoulder-joint centre
-  neck: 52, // shoulder line to head centre
+  neck: 49, // shoulder line to head centre
   shoulder: 46, // shoulder joint out from the midline
   hipJoint: 20,
   upperArm: 54, forearm: 60, hand: 30,
   thigh: 90, shin: 100, foot: 32, heel: 8,
-  head: { up: 20, fwd: 17, side: 14.5 }
+  head: { up: 30, fwd: 23, side: 21, ahead: 6 }
 };
 /** Ankle to the sole, standing. */
 export const SOLE = 15;
@@ -28,7 +28,7 @@ const PROFILE = {
   thigh: [[0, 18.5], [0.35, 18.5], [0.75, 14], [1, 11]],
   shin: [[0, 10.5], [0.28, 13], [0.65, 9], [1, 7]]
 } satisfies Record<string, [number, number][]>;
-const RAD = { hand: [6, 5.5], foot: [6.5, 5.5], neck: [11.5, 10], deltoid: 15 } as const;
+const RAD = { hand: [6, 5.5], foot: [6.5, 5.5], neck: [12.5, 11], deltoid: 15 } as const;
 /**
  * Torso cross-sections: [s along the spine (0 hip, 1 shoulders), half width, half depth, forward offset].
  * Broad chest and lats over a narrow waist; the back line (depth minus offset) stays flat for benches.
@@ -153,7 +153,7 @@ export function solve(pose: Pose): Skeleton {
   const hp = rad(pose.head ?? 0);
   const hu = add(mul(top.u, Math.cos(hp)), mul(top.f, Math.sin(hp)));
   const hf = sub(mul(top.f, Math.cos(hp)), mul(top.u, Math.sin(hp)));
-  const head = { c: add(add(top.p, mul(hu, BODY.neck + shrug * 0.4)), mul(hf, 3)), u: hu, f: hf, r: top.r };
+  const head = { c: add(add(top.p, mul(hu, BODY.neck + shrug * 0.4)), mul(hf, BODY.head.ahead)), u: hu, f: hf, r: top.r };
 
   const resolve = (l: Limb, root: V3, l1: number, l2: number): [V3, V3] => {
     if ('d1' in l) { const m = add(root, mul(norm(l.d1), l1)); return [m, add(m, mul(norm(l.d2), l2))]; }
@@ -176,7 +176,7 @@ export function solve(pose: Pose): Skeleton {
     return { h, k, a, heel: add(add(a, mul(sd, 8)), mul(fd, -BODY.heel)), toe: add(add(a, mul(sd, 7)), mul(fd, BODY.foot)) };
   };
   return {
-    rings, spineTop: top.p, neckTop: add(top.p, mul(hu, BODY.neck * 0.62)), head,
+    rings, spineTop: top.p, neckTop: add(add(top.p, mul(hu, BODY.neck - BODY.head.up * 0.45)), mul(hf, BODY.head.ahead * 0.5)), head,
     arms: [arm(1, pose.armR, pose.handR), arm(-1, pose.armL ?? mirror(pose.armR), pose.handL ?? (pose.handR && ([pose.handR[0], pose.handR[1], -pose.handR[2]] as V3)))],
     legs: [leg(1, pose.legR, pose.footR), leg(-1, pose.legL ?? mirror(pose.legR), pose.footL ?? (pose.footR && ([pose.footR[0], pose.footR[1], -pose.footR[2]] as V3)))],
     at, frame, surf
@@ -346,8 +346,9 @@ export class Builder {
     this.capsule(k.spineTop, k.neckTop, RAD.neck[0], RAD.neck[1], 'body', { bias: -1, shade: 0.6 });
     const h = k.head;
     this.ellipsoid(h.c, [mul(h.u, BODY.head.up), mul(h.f, BODY.head.fwd), mul(h.r, BODY.head.side)], 'body', { bias: 2, shade: 0.72 });
-    // small nose, so the facing direction reads in side views
-    this.capsule(add(h.c, add(mul(h.f, 13), mul(h.u, 0))), add(h.c, add(mul(h.f, 16.5), mul(h.u, -2.5))), 3, 2.4, 'body', { bias: 2.5, shade: 0.72 });
+    // small nose, so the facing direction reads in side views (skipped face-on, where it reads as a blot)
+    const F = BODY.head.fwd;
+    if (dot(h.f, this.c) < 0.7) this.capsule(add(h.c, mul(h.f, F * 0.78)), add(h.c, add(mul(h.f, F * 0.98), mul(h.u, -4))), 4, 3.2, 'body', { bias: 2.5, shade: 0.72 });
 
     for (const a of k.arms) {
       this.limb(a.s, a.e, PROFILE.upperArm, { bias: 4 });

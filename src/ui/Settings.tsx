@@ -131,10 +131,15 @@ export function SettingsView() {
       <section class="section">
         <span class="label">Targets & units</span>
         <div class="list">
-          <Setting label="Calories" sub="kcal per day"><NumField kind="kcal" class="short" value={s.targets.calories} onChange={n => targets({ calories: n })} /></Setting>
-          <Setting label="Protein" sub="grams per day"><NumField kind="protein" class="short" value={s.targets.proteinG} onChange={n => targets({ proteinG: n })} /></Setting>
-          <Setting label="Water goal" sub="ml per day"><NumField kind="count" class="short" value={s.targets.waterGoalMl} onChange={n => targets({ waterGoalMl: n })} /></Setting>
-          <Toggle label="Show water counter" checked={s.showWater} onChange={v => saveSettings({ showWater: v })} />
+          <Toggle label="Diet tracking" sub="The Diet tab: checklist, calories, protein and water" checked={s.trackDiet} onChange={v => saveSettings({ trackDiet: v })} />
+          {s.trackDiet && (
+            <>
+              <Setting label="Calories" sub="kcal per day"><NumField kind="kcal" class="short" value={s.targets.calories} onChange={n => targets({ calories: n })} /></Setting>
+              <Setting label="Protein" sub="grams per day"><NumField kind="protein" class="short" value={s.targets.proteinG} onChange={n => targets({ proteinG: n })} /></Setting>
+              <Setting label="Water goal" sub="ml per day"><NumField kind="count" class="short" value={s.targets.waterGoalMl} onChange={n => targets({ waterGoalMl: n })} /></Setting>
+              <Toggle label="Show water counter" checked={s.showWater} onChange={v => saveSettings({ showWater: v })} />
+            </>
+          )}
           <Setting label="Weekly gain alert" sub={`${s.bodyweightUnit} per week`}><NumField kind="count" class="short" value={s.weeklyGainThreshold} onChange={n => saveSettings({ weeklyGainThreshold: n })} /></Setting>
           <Setting label="Weight unit">
             <span class="seg" style={{ width: '120px' }}>
@@ -195,7 +200,7 @@ function SetupCard(props: { done: boolean }) {
         : (
           <ol class="steps dim small">
             <li>Copy the setup prompt.</li>
-            <li>Paste it into any AI chat, like ChatGPT, Claude or Gemini, and answer its questions.</li>
+            <li>Paste it into any AI chat, like ChatGPT, Claude or Gemini, and answer its questions. Not sure of a number? Say so and it suggests one. Only here for workouts? It skips the diet part.</li>
             <li>Copy the config it replies with, then tap Paste config.</li>
           </ol>
         )}

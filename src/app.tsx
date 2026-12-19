@@ -35,21 +35,23 @@ export function App() {
   useKeepAwake(st.settings.keepAwake && !!workout && !workout.completed && hasStarted(workout));
   if (!st.ready) return <div class="loading">Loading…</div>;
   const go = (t: Tab) => { closeAllSheets(); setTab(t); window.scrollTo(0, 0); };
+  const tabs = TABS.filter(t => t.id !== 'diet' || st.settings.trackDiet);
+  const at = tabs.some(t => t.id === tab) ? tab : 'today';
   return (
     <>
       <main>
-        {tab === 'today' && <TodayView goSettings={() => go('settings')} />}
-        {tab === 'map' && <MapView />}
-        {tab === 'diet' && <DietView goSettings={() => go('settings')} />}
-        {tab === 'body' && <BodyView />}
-        {tab === 'progress' && <ProgressView />}
-        {tab === 'settings' && <SettingsView />}
+        {at === 'today' && <TodayView goSettings={() => go('settings')} />}
+        {at === 'map' && <MapView />}
+        {at === 'diet' && <DietView goSettings={() => go('settings')} />}
+        {at === 'body' && <BodyView />}
+        {at === 'progress' && <ProgressView />}
+        {at === 'settings' && <SettingsView />}
       </main>
       <RestTimerBar />
       <nav class="tabbar">
-        {TABS.map(t => (
-          <button key={t.id} class={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
-            <Icon name={t.icon} size={24} stroke={tab === t.id ? 2 : 1.6} />
+        {tabs.map(t => (
+          <button key={t.id} class={at === t.id ? 'on' : ''} aria-current={at === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+            <Icon name={t.icon} size={24} stroke={at === t.id ? 2 : 1.6} />
             <span>{t.label}</span>
           </button>
         ))}

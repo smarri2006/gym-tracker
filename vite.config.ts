@@ -14,8 +14,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icons/*.png', 'icons/*.svg'],
       manifest: {
-        name: 'Workout Tracker',
-        short_name: 'Workout Tracker',
+        name: 'Workouts',
+        short_name: 'Workouts',
         description: 'Offline workout and diet tracker.',
         theme_color: '#000000',
         background_color: '#000000',

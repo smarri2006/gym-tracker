@@ -40,7 +40,7 @@ function playTrack(seconds: number) {
     track.play().catch(() => { trackPlaying = false; });
     const ms = navigator.mediaSession;
     if (ms) {
-      ms.metadata = new MediaMetadata({ title: 'Rest timer', artist: 'GymTrack' });
+      ms.metadata = new MediaMetadata({ title: 'Rest timer', artist: 'Workout Tracker' });
       ms.setActionHandler('pause', () => stopRest());
       ms.setActionHandler('stop', () => stopRest());
     }

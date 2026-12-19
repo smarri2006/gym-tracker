@@ -1,4 +1,4 @@
-# Gym + Diet Tracker
+# Workout Tracker
 
 A phone-first, offline-first Progressive Web App for logging workouts, ticking off a daily diet
 checklist, and seeing weekly muscle coverage on a front/back body map.

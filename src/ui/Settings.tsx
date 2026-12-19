@@ -1,12 +1,13 @@
 import { useState } from 'preact/hooks';
 import { state, useStore, saveSettings, setDefaultSets, importConfig, exportBackup, restoreBackup, regions, seed, resetTemplate, setCycleIndex, saveTemplate } from '../store';
 import type { SafetyCues, Settings } from '../types';
-import { NumField, Toggle, Setting, pickFile, saveBlob, toast, confirmDialog, pushSheet } from './common';
+import { NumField, Toggle, Setting, pickFile, saveBlob, toast, confirmDialog, pushSheet, closeSheet } from './common';
 import { Icon, type IconName } from './icons';
 import { openBank, openQuickAdd } from './Bank';
 import { openXlsxImport } from './ImportXlsx';
 import { fmtDate } from '../logic/dates';
 import { canKeepAwake } from './wake';
+import { SETUP_PROMPT, extractConfigJson } from '../logic/setupPrompt';
 
 export function SettingsView() {
   const st = useStore();
@@ -29,13 +30,15 @@ export function SettingsView() {
     <div class="view">
       <header>
         <div class="over">Setup, data and preferences</div>
-        <h1>More</h1>
+        <h1>Settings</h1>
       </header>
+
+      <SetupCard done={s.configImported} />
 
       <section class="section">
         <span class="label">Your data</span>
         <div class="list">
-          <Row icon="file" title="Import config" sub={s.configImported ? 'Imported. Import again to update.' : 'Targets, diet checklist, gym profiles'} onClick={importCfg} badge={s.configImported ? undefined : 'Start here'} />
+          <Row icon="file" title="Import config file" sub={s.configImported ? 'Imported. Import again to update.' : 'A .json config file, if you already have one'} onClick={importCfg} />
           <Row icon="upload" title="Import workouts" sub="From your old .xlsx tracker" onClick={() => openXlsxImport()} />
           <Row icon="download" title="Export backup" sub={`Last backup: ${st.lastBackupAt ? fmtDate(st.lastBackupAt.slice(0, 10)) : 'never'}`} onClick={async () => {
             const blob = await exportBackup();
@@ -170,6 +173,83 @@ export function SettingsView() {
       </section>
 
       <p class="over center small" style={{ padding: '8px 0 16px' }}>Everything stays on this device. No accounts, no tracking.</p>
+    </div>
+  );
+}
+
+/** New-user setup: any AI chat interviews them with this prompt and replies with a config to paste. */
+function SetupCard(props: { done: boolean }) {
+  const [show, setShow] = useState(false);
+  return (
+    <section class="setup-card">
+      <div class="over" style={{ color: 'var(--accent-hi)' }}>{props.done ? 'Your setup' : 'New here? Start here'}</div>
+      <h3>{props.done ? 'Update your setup with AI' : 'Set up with any AI'}</h3>
+      {props.done
+        ? <div class="dim small">Run the prompt again to change your targets, diet checklist or gyms, then paste the new config. Your workouts and history stay.</div>
+        : (
+          <ol class="steps dim small">
+            <li>Copy the setup prompt.</li>
+            <li>Paste it into any AI chat, like ChatGPT, Claude or Gemini, and answer its questions.</li>
+            <li>Copy the config it replies with, then tap Paste config.</li>
+          </ol>
+        )}
+      <div class="row gap wrap">
+        <button class="btn primary sm" onClick={copyPrompt}>Copy prompt</button>
+        <button class="btn outline sm" onClick={openPasteConfig}>Paste config</button>
+        <button class="btn ghost sm" aria-expanded={show} onClick={() => setShow(!show)}>{show ? 'Hide prompt' : 'Show prompt'}</button>
+      </div>
+      {show && <textarea class="text prompt-text" readOnly rows={12} value={SETUP_PROMPT} aria-label="Setup prompt" />}
+      <span class="muted tiny">Your answers go only to the AI you paste the prompt into. This app sends nothing anywhere.</span>
+    </section>
+  );
+}
+
+async function copyPrompt() {
+  try {
+    await navigator.clipboard.writeText(SETUP_PROMPT);
+    toast('Prompt copied. Paste it into any AI chat.');
+  } catch {
+    // no clipboard access: show it selected so it can be copied by hand
+    pushSheet('Setup prompt', () => <PromptText />);
+  }
+}
+
+function PromptText() {
+  return (
+    <div class="stack" style={{ gap: '12px' }}>
+      <span class="dim small">Select all of this, copy it, and paste it into any AI chat.</span>
+      <textarea class="text prompt-text" readOnly rows={16} value={SETUP_PROMPT} aria-label="Setup prompt" ref={el => { if (el) requestAnimationFrame(() => el.select()); }} />
+    </div>
+  );
+}
+
+export function openPasteConfig() {
+  const id = pushSheet('Paste config', () => <PasteConfig done={() => closeSheet(id)} />);
+}
+
+function PasteConfig(props: { done: () => void }) {
+  const [text, setText] = useState('');
+  const [err, setErr] = useState('');
+  const canRead = typeof navigator.clipboard?.readText === 'function';
+  const run = async () => {
+    try {
+      const warnings = await importConfig(extractConfigJson(text));
+      props.done();
+      toast(warnings.length ? `Imported with ${warnings.length} warning(s)` : 'Config imported');
+      if (warnings.length) alert(warnings.join('\n'));
+    } catch (e) { setErr((e as Error).message); }
+  };
+  return (
+    <div class="stack" style={{ gap: '12px' }}>
+      <span class="dim small">Paste the config the AI gave you. The whole reply is fine: the app finds the JSON in it. Sections in it replace your current ones; workouts and history stay.</span>
+      <textarea class="text prompt-text" rows={10} placeholder='{ "targets": { … } }' aria-label="Config" value={text} onInput={e => { setText((e.target as HTMLTextAreaElement).value); setErr(''); }} />
+      {canRead && (
+        <button class="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={async () => {
+          try { setText(await navigator.clipboard.readText()); setErr(''); } catch { setErr('Could not read the clipboard. Long-press the box above and tap Paste.'); }
+        }}>Paste from clipboard</button>
+      )}
+      {err && <div class="notice warn small" role="alert">{err}</div>}
+      <button class="btn primary block" disabled={!text.trim()} onClick={run}>Import config</button>
     </div>
   );
 }

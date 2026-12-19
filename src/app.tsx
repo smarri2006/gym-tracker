@@ -19,7 +19,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'diet', label: 'Diet', icon: 'checklist' },
   { id: 'body', label: 'Weight', icon: 'scale' },
   { id: 'progress', label: 'Progress', icon: 'chart' },
-  { id: 'settings', label: 'More', icon: 'more' }
+  { id: 'settings', label: 'Settings', icon: 'sliders' }
 ];
 
 export function App() {

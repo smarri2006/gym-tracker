@@ -58,7 +58,7 @@ After the code block, tell me: "Copy the JSON, then in the app open Settings and
  * Pull the config object out of pasted text: bare JSON, a fenced code block, or JSON with chat
  * text around it. Throws with a short reason when there is no JSON object to read.
  */
-export function extractConfigJson(text: string): unknown {
+export function extractConfigJson(text: string, what = 'config'): unknown {
   // smart quotes sneak in when text passes through some chat apps and keyboards
   const t = text.trim().replace(/[\u201c\u201d]/g, '"');
   if (!t) throw new Error('Nothing pasted.');
@@ -74,5 +74,5 @@ export function extractConfigJson(text: string): unknown {
       if (v && typeof v === 'object' && !Array.isArray(v)) return v;
     } catch { /* try the next candidate */ }
   }
-  throw new Error('The JSON is incomplete or broken. Ask the AI to send the full config again in one code block.');
+  throw new Error(`The JSON is incomplete or broken. Ask the AI to send the full ${what} again in one code block.`);
 }

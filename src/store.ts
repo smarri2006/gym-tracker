@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import seedJson from '../data/seed.json';
 import * as DB from './db';
-import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise, ExercisePrefs, Region, Seed, Session, Settings, SidesMode } from './types';
+import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise, ExercisePrefs, Region, Seed, Session, Settings, SidesMode, Split } from './types';
 import { defaultSettings, applyConfig } from './logic/config';
 import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge';
 import { advance, currentDayType } from './logic/cycle';
@@ -9,6 +9,8 @@ import { today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
 import { newEntry, resizeUnstarted } from './logic/sets';
 import { defaultSide, sideGroup, sidesMode } from './logic/sides';
+import { cleanSplit, defaultSplit, editRotation, newDayId, presetSplit, splitDays, type Preset, type RotationEdit } from './logic/splits';
+import type { HistoryPlan, PlanContext, PromptContext } from './logic/historyImport';
 
 export const seed = seedJson as unknown as Seed;
 export const regions: Region[] = seed.regions;
@@ -23,6 +25,7 @@ export interface State {
   bodyweight: BodyweightEntry[];
   settings: Settings;
   cycle: CycleState;
+  split: Split;
   lastBackupAt: string | null;
   persisted: boolean | null;
   today: string;
@@ -32,7 +35,7 @@ export const state: State = {
   ready: false,
   exercises: new Map(), templates: new Map(), sessions: new Map(), diet: new Map(), bodyweight: [],
   settings: defaultSettings(seed.defaultTargets.ranges, seed.defaultTargets.optionalRegions),
-  cycle: { index: 0 }, lastBackupAt: null, persisted: null, today: today()
+  cycle: { index: 0 }, split: defaultSplit(seed), lastBackupAt: null, persisted: null, today: today()
 };
 
 const listeners = new Set<() => void>();
@@ -67,6 +70,7 @@ export async function init(): Promise<void> {
   const defaults = defaultSettings(seed.defaultTargets.ranges, seed.defaultTargets.optionalRegions);
   state.settings = stored ? { ...defaults, ...stored, ranges: { ...defaults.ranges, ...stored.ranges } } : defaults;
   state.cycle = (await DB.kvGet<CycleState>('cycle')) ?? { index: 0 };
+  state.split = cleanSplit(await DB.kvGet('split'), new Set(state.templates.keys())) ?? defaultSplit(seed);
   state.lastBackupAt = (await DB.kvGet<string>('lastBackupAt')) ?? null;
   state.ready = true;
   notify();
@@ -147,7 +151,50 @@ export async function resetTemplate(id: string) {
 export function bankList(): Exercise[] { return [...state.exercises.values()]; }
 
 // ---------- cycle / sessions ----------
-export function todayDayType(): string { return currentDayType(seed.cycle, state.cycle, state.today); }
+export function todayDayType(): string { return currentDayType(state.split.days, state.cycle, state.today); }
+
+// ---------- split ----------
+/** Today's session is rebuilt from the new rotation unless work was already logged. */
+function dropUnstartedToday() {
+  const s = state.sessions.get(state.today);
+  if (s && !s.completed && !hasLoggedWork(s)) { state.sessions.delete(s.date); void DB.del('sessions', s.date); }
+}
+export async function saveSplit(split: Split, index = state.cycle.index) {
+  state.split = split;
+  state.cycle = { ...state.cycle, index };
+  await DB.kvSet('split', split);
+  await DB.kvSet('cycle', state.cycle);
+  dropUnstartedToday();
+  notify();
+}
+export async function renameSplit(name: string) {
+  const n = name.trim(); if (!n) return;
+  await saveSplit({ ...state.split, name: n.slice(0, 60) });
+}
+export async function editSplit(e: RotationEdit) {
+  const r = editRotation(state.split.days, state.cycle.index, e);
+  await saveSplit({ ...state.split, days: r.days }, r.index);
+}
+/** A new, empty day template, added to the end of the rotation. Returns its id. */
+export async function createDay(name: string): Promise<string> {
+  const id = newDayId(new Set(state.templates.keys()), name);
+  await saveTemplate({ id, name: name.trim().slice(0, 40) || 'New day', main: [], extras: [] });
+  await editSplit({ op: 'add', day: id });
+  return id;
+}
+/** Replace the split with a preset, or with the bundled default when none is given. Starts at day 1. */
+export async function usePreset(p: Preset | null) {
+  if (!p) { await saveSplit(defaultSplit(seed), 0); return; }
+  const r = presetSplit(p, new Set(state.exercises.keys()));
+  await DB.putMany('templates', r.templates);
+  for (const t of r.templates) state.templates.set(t.id, t);
+  await saveSplit(r.split, 0);
+}
+/** Days in the split, each once, rest last. */
+export function dayChoices(): string[] {
+  const d = splitDays(state.split);
+  return [...d.filter(x => x !== 'rest'), ...d.filter(x => x === 'rest')];
+}
 
 export async function setOverride(dayType: string | null) {
   state.cycle = dayType ? { ...state.cycle, override: { date: state.today, dayType } } : { index: state.cycle.index };
@@ -195,7 +242,7 @@ export async function deleteSession(date: string) {
 
 export async function completeSession(s: Session) {
   await saveSession({ ...s, completed: true });
-  state.cycle = advance(seed.cycle, state.cycle, s.dayType);
+  state.cycle = advance(state.split.days, state.cycle, s.dayType);
   await DB.kvSet('cycle', state.cycle);
   notify();
 }
@@ -212,6 +259,41 @@ export async function importSessions(list: Session[]) {
   await DB.putMany('sessions', list);
   for (const s of list) state.sessions.set(s.date, s);
   notify();
+}
+
+// ---------- past workouts ----------
+/** What the history prompt tells the AI about this app. */
+export function historyPromptContext(): PromptContext {
+  const st = state.settings;
+  return {
+    bank: bankList(), regionIds: regions.map(r => r.id), unit: st.weightUnit, distanceUnit: st.distanceUnit,
+    gyms: st.gymProfiles, split: { name: state.split.name, days: state.split.days.map(d => (d === 'rest' ? 'Rest' : state.templates.get(d)?.name ?? d)) }
+  };
+}
+/** What the planner checks pasted history against. Unstarted sessions don't count as logged. */
+export function historyPlanContext(): PlanContext {
+  const st = state.settings;
+  return {
+    bank: bankList(), templates: [...state.templates.values()], split: state.split,
+    sessions: [...state.sessions.values()].filter(s => s.completed || hasLoggedWork(s)), bodyweight: state.bodyweight,
+    regionIds: new Set(regions.map(r => r.id)), unit: st.weightUnit, gyms: st.gymProfiles,
+    activeProfile: st.activeProfile, rules: st.importRules.profileByDate, today: state.today
+  };
+}
+/** Save a planned history import. */
+export async function importHistory(plan: HistoryPlan) {
+  if (plan.exercises.length) { await DB.putMany('exercises', plan.exercises); for (const e of plan.exercises) state.exercises.set(e.id, e); }
+  const tpl = [...plan.templates, ...(plan.split ? plan.splitTemplates : [])];
+  if (tpl.length) { await DB.putMany('templates', tpl); for (const t of tpl) state.templates.set(t.id, t); }
+  if (plan.gyms.length) {
+    state.settings = { ...state.settings, gymProfiles: [...state.settings.gymProfiles, ...plan.gyms] };
+    await DB.kvSet('settings', state.settings);
+  }
+  for (const e of plan.bodyweight) await putBodyweight(e, false);
+  if (plan.sessions.length) await DB.putMany('sessions', plan.sessions);
+  for (const s of plan.sessions) state.sessions.set(s.date, s);
+  if (plan.split) await saveSplit(plan.split, plan.splitIndex);
+  else notify();
 }
 
 // ---------- diet / bodyweight ----------

@@ -1,5 +1,5 @@
 import type { Session } from '../types';
-import { deleteSession, saveSession, seed, state, useStore } from '../store';
+import { dayChoices, deleteSession, saveSession, state, useStore } from '../store';
 import { fmtDate } from '../logic/dates';
 import { hasStarted } from '../logic/sets';
 import { closeSheet, confirmDialog, pushSheet } from './common';
@@ -30,7 +30,7 @@ function SessionEditor(props: { date: string; onClose: () => void; onDelete: () 
       <div class="grid2">
         <label class="field">Day
           <select class="select" value={s.dayType} onChange={e => save({ dayType: (e.target as HTMLSelectElement).value })}>
-            {[...new Set([...Object.keys(seed.dayTypes), s.dayType])].map(d => <option key={d} value={d}>{st.templates.get(d)?.name ?? d}</option>)}
+            {[...new Set([...dayChoices(), s.dayType])].map(d => <option key={d} value={d}>{d === 'rest' ? 'Rest' : st.templates.get(d)?.name ?? d}</option>)}
           </select>
         </label>
         <label class="field">Gym

@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
-import { state, useStore, saveSettings, setDefaultSets, importConfig, exportBackup, restoreBackup, regions, seed, resetTemplate, setCycleIndex, saveTemplate } from '../store';
+import { useStore, saveSettings, setDefaultSets, importConfig, exportBackup, restoreBackup, regions, seed, setCycleIndex } from '../store';
+import { openSplitEditor } from './SplitEditor';
+import { HistoryCard } from './HistoryImport';
 import type { SafetyCues, Settings } from '../types';
 import { NumField, Toggle, Setting, pickFile, saveBlob, toast, confirmDialog, pushSheet, closeSheet } from './common';
 import { Icon, type IconName } from './icons';
@@ -34,12 +36,13 @@ export function SettingsView() {
       </header>
 
       <SetupCard done={s.configImported} />
+      <HistoryCard />
 
       <section class="section">
         <span class="label">Your data</span>
         <div class="list">
           <Row icon="file" title="Import config file" sub={s.configImported ? 'Imported. Import again to update.' : 'A .json config file, if you already have one'} onClick={importCfg} />
-          <Row icon="upload" title="Import workouts" sub="From your old .xlsx tracker" onClick={() => openXlsxImport()} />
+          <Row icon="upload" title="Import .xlsx tracker" sub="Workouts from a spreadsheet laid out like the original tracker" onClick={() => openXlsxImport()} />
           <Row icon="download" title="Export backup" sub={`Last backup: ${st.lastBackupAt ? fmtDate(st.lastBackupAt.slice(0, 10)) : 'never'}`} onClick={async () => {
             const blob = await exportBackup();
             await saveBlob(blob, `gym-tracker-backup-${st.today}.json`);
@@ -59,13 +62,11 @@ export function SettingsView() {
         <div class="list">
           <Row icon="search" title="Exercise bank" sub={`${st.exercises.size} exercises`} onClick={() => openBank({ mode: 'browse' })} />
           <Row icon="plus" title="New custom exercise" onClick={() => openQuickAdd()} />
-          {Object.keys(seed.dayTypes).filter(d => d !== 'rest').map(d => (
-            <Row key={d} icon="dumbbell" title={`${st.templates.get(d)?.name ?? d} template`} sub={`${st.templates.get(d)?.main.length ?? 0} main · ${st.templates.get(d)?.extras.length ?? 0} extras`} onClick={() => openTemplate(d)} />
-          ))}
+          <Row icon="dumbbell" title={`Split: ${st.split.name}`} sub={`${st.split.days.map(d => (d === 'rest' ? 'Rest' : st.templates.get(d)?.name ?? d)).join(' · ')}`} onClick={openSplitEditor} />
         </div>
         <Setting label="Today is cycle day">
-          <select class="select short" style={{ width: 'auto' }} value={st.cycle.index % seed.cycle.length} onChange={e => setCycleIndex(Number((e.target as HTMLSelectElement).value))}>
-            {seed.cycle.map((d, i) => <option key={i} value={i}>{i + 1} · {st.templates.get(d)?.name ?? d}</option>)}
+          <select class="select short" style={{ width: 'auto' }} value={st.cycle.index % st.split.days.length} onChange={e => setCycleIndex(Number((e.target as HTMLSelectElement).value))}>
+            {st.split.days.map((d, i) => <option key={i} value={i}>{i + 1} · {d === 'rest' ? 'Rest' : st.templates.get(d)?.name ?? d}</option>)}
           </select>
         </Setting>
         <Setting label="Gender" sub="Picks the body shown in the muscle map and form animations.">
@@ -270,53 +271,5 @@ function Row(props: { icon: IconName; title: string; sub?: string; badge?: strin
       {props.badge && <span class="badge accent">{props.badge}</span>}
       <Icon name="chevronRight" size={18} class="chev" />
     </button>
-  );
-}
-
-function openTemplate(dayType: string) {
-  pushSheet('Template', () => <TemplateEditor dayType={dayType} />);
-}
-
-function TemplateEditor(props: { dayType: string }) {
-  useStore();
-  const t = state.templates.get(props.dayType);
-  if (!t) return null;
-  const name = (id: string) => state.exercises.get(id)?.name ?? id;
-  const move = (list: 'main' | 'extras', i: number, d: -1 | 1) => {
-    const arr = [...t[list]]; const j = i + d; if (j < 0 || j >= arr.length) return;
-    [arr[i], arr[j]] = [arr[j], arr[i]]; void saveTemplate({ ...t, [list]: arr });
-  };
-  const remove = (list: 'main' | 'extras', i: number) => void saveTemplate({ ...t, [list]: t[list].filter((_, k) => k !== i) });
-  const section = (list: 'main' | 'extras', title: string, max: number) => (
-    <section class="section">
-      <div class="row between"><span class="label">{title}</span><span class="muted tiny">{t[list].length} of {max}</span></div>
-      <div class="list">
-        {t[list].map((id, i) => (
-          <div class="item" key={id + i} style={{ gap: '6px' }}>
-            <span class="over" style={{ width: '20px' }}>{i + 1}</span>
-            <span class="item-main"><span class="item-title" style={{ fontSize: '1.05rem' }}>{name(id)}</span></span>
-            <button class="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => move(list, i, -1)}><Icon name="chevronUp" size={18} class="muted" /></button>
-            <button class="icon-btn" aria-label="Move down" disabled={i === t[list].length - 1} onClick={() => move(list, i, 1)}><Icon name="chevronDown" size={18} class="muted" /></button>
-            <button class="icon-btn" aria-label="Remove" onClick={() => remove(list, i)}><Icon name="x" size={18} class="muted" /></button>
-          </div>
-        ))}
-      </div>
-      {t[list].length < max && (
-        <button class="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => openBank({
-          mode: 'swap', onPick: ex => {
-            if (ex.oneOff) { toast('One-off exercises stay out of templates'); return; }
-            void saveTemplate({ ...t, [list]: [...t[list], ex.id] }); toast(`Added ${ex.name}`);
-          }
-        })}><Icon name="plus" size={16} />Add exercise</button>
-      )}
-    </section>
-  );
-  return (
-    <div class="stack" style={{ gap: '20px' }}>
-      <h2 style={{ margin: 0 }}>{t.name}</h2>
-      {section('main', 'Main', 8)}
-      {section('extras', 'Suggested extras', 4)}
-      <button class="btn ghost sm" style={{ alignSelf: 'center', color: 'var(--muted)' }} onClick={() => confirmDialog('Reset this template to the default?') && resetTemplate(t.id)}>Reset to default</button>
-    </div>
   );
 }

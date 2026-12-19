@@ -24,6 +24,12 @@ export interface Exercise {
 
 export interface DayTemplate { id: string; name: string; main: string[]; extras: string[] }
 
+/**
+ * The user's training split: a rotation of day template ids (or 'rest') that repeats.
+ * A day can appear more than once; every slot that uses it shares one template.
+ */
+export interface Split { name: string; days: string[] }
+
 export interface Seed {
   meta: { version: number };
   regions: Region[];

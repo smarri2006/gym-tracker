@@ -24,7 +24,7 @@ export function MapView() {
   const today = todaySession();
   const tpl = st.templates.get(today.dayType);
   const alerts = gapAlerts(regions, scores, ranges, optionalRegions, bankList(), [...(tpl?.extras ?? []), ...(tpl?.main ?? [])]);
-  const programmed = [...st.templates.values()].flatMap(t => t.main);
+  const programmed = st.split.days.flatMap(d => st.templates.get(d)?.main ?? []);
   const never = neverLogged(programmed, sessions, st.exercises);
   const inRange = regions.filter(r => status(r.id) === 'in').length;
 

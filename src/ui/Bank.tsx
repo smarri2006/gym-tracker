@@ -20,10 +20,12 @@ export interface BankOpts {
   /** Past workout to add to. Defaults to today's. */
   date?: string;
   onPick?: (ex: Exercise) => void;
+  /** Sheet title in swap mode. */
+  title?: string;
 }
 
 export function openBank(opts: BankOpts) {
-  const title = opts.mode === 'swap' ? 'Pick a replacement' : 'Exercise bank';
+  const title = opts.mode === 'swap' ? opts.title ?? 'Pick a replacement' : 'Exercise bank';
   pushSheet(title, () => <BankList {...opts} />);
 }
 

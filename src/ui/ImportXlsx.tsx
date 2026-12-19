@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Exercise } from '../types';
-import { state, useStore, seed, importSessions, bankList } from '../store';
+import { state, useStore, importSessions, bankList, dayChoices } from '../store';
 import { parseSheet, resolveName, guessDayType, planImport, type ParsedSheet } from '../logic/xlsxImport';
 import { readWorkbook } from '../logic/xlsxAdapter';
 import { profileForDate } from '../logic/config';
@@ -84,7 +84,7 @@ function ImportFlow(props: { onDone: () => void }) {
             <div class="muted tiny">{s.headers.length} exercises · {s.rows.length} dated rows{s.skippedRows ? ` · ${s.skippedRows} rows without a date skipped` : ''}</div>
             <select class="select" value={sheetDay[s.name] ?? ''} onChange={e => setSheetDay({ ...sheetDay, [s.name]: (e.target as HTMLSelectElement).value || null })}>
               <option value="">Skip this sheet</option>
-              {Object.keys(seed.dayTypes).filter(d => d !== 'rest').map(d => <option key={d} value={d}>{state.templates.get(d)?.name ?? d}</option>)}
+              {dayChoices().filter(d => d !== 'rest').map(d => <option key={d} value={d}>{state.templates.get(d)?.name ?? d}</option>)}
             </select>
           </div>
         ))}

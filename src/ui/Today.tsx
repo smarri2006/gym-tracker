@@ -1,7 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { CardioLog, Entry, Exercise, FaultReason, Session, SetRow } from '../types';
 import {
-  state, seed, useStore, todaySession, saveSession, completeSession, reopenSession, setOverride,
+  state, useStore, dayChoices, todaySession, saveSession, completeSession, reopenSession, setOverride,
   saveSettings, saveTemplate, todayDayType, hasLoggedWork, makeEntry, prefsFor, sameSideAs, sidesFor
 } from '../store';
 import { FAULT_LABELS, cleanSets, emptySet, isFaultReason, lastEntryFor, workingSets } from '../logic/sets';
@@ -10,22 +10,23 @@ import { fmtReps, isSplit, setSplitReps, sideGroup, splitDiffers, splitEntry, un
 import { setFlags, suggestBump } from '../logic/safety';
 import { fmtDate, daysBetween, parseISODate } from '../logic/dates';
 import { fmtNum } from '../logic/validate';
+import { shortLabel } from '../logic/splits';
 import { NumField, pushSheet, closeSheet, popSheet, toast, confirmDialog } from './common';
 import { startRest } from './timer';
 import { openBank, openExerciseDetail, openQuickAdd } from './Bank';
 import { fmtRest, openExerciseSettings, openNotes, restFor } from './ExercisePrefs';
 import { Icon, Ring, type IconName } from './icons';
 
-const SHORT: Record<string, string> = { chest_back: 'C/B', legs: 'L/A', arms_shoulders: 'A/S', cardio: 'Cardio', rest: 'Rest' };
 
 export function TodayView(props: { goSettings: () => void }) {
   const st = useStore();
   const session = todaySession();
   const tpl = st.templates.get(session.dayType);
   const dayName = tpl?.name ?? session.dayType;
-  const n = seed.cycle.length;
+  const rotation = st.split.days;
+  const n = rotation.length;
   const idx = ((st.cycle.index % n) + n) % n;
-  const overridden = todayDayType() !== seed.cycle[idx];
+  const overridden = todayDayType() !== rotation[idx];
   const isRest = session.dayType === 'rest';
 
   const save = (s: Session = session) => saveSession(s);
@@ -46,10 +47,10 @@ export function TodayView(props: { goSettings: () => void }) {
       </header>
 
       <div class="stack tight">
-        <button class="cycle-strip link-reset" onClick={openDayPicker} aria-label="Cycle position, tap to change day">
-          {seed.cycle.map((d, i) => (
+        <button class="cycle-strip link-reset" onClick={openDayPicker} aria-label="Cycle position, tap to change day" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
+          {rotation.map((d, i) => (
             <span key={i} class={`cs ${i === idx ? 'now' : i < idx ? 'past' : ''}`}>
-              <span class="bar" />{SHORT[d] ?? d}
+              <span class="bar" />{d === 'rest' ? 'Rest' : shortLabel(st.templates.get(d)?.name ?? d)}
             </span>
           ))}
         </button>
@@ -179,10 +180,10 @@ export function addToSession(ex: Exercise, extra = true, date = state.today) {
 function openDayPicker() {
   const id = pushSheet('Choose a day', () => {
     const current = todayDayType();
-    const scheduled = seed.cycle[state.cycle.index % seed.cycle.length];
+    const scheduled = state.split.days[state.cycle.index % state.split.days.length];
     return (
       <div class="list">
-        {Object.keys(seed.dayTypes).map(dt => {
+        {dayChoices().map(dt => {
           const t = state.templates.get(dt);
           return (
             <button key={dt} class="item" onClick={async () => {

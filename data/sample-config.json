@@ -1,5 +1,6 @@
 {
   "_readme": "SAMPLE ONLY. Fake values for tests and screenshots. Copy to my-config.json (gitignored) and edit, then import in Settings.",
+  "gender": "male",
   "targets": { "calories": 2000, "proteinG": 100, "waterGoalMl": 2000 },
   "safetyCues": {
     "enabled": true,

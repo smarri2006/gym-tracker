@@ -18,6 +18,7 @@ export function defaultSettings(ranges: Record<string, [number, number]>, option
     defaultSets: 3,
     backgroundAlarm: true,
     keepAwake: true,
+    gender: 'male',
     exercisePrefs: {},
     ranges: structuredClone(ranges),
     optionalRegions: [...optional],
@@ -34,7 +35,15 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 export interface ConfigResult { settings: Settings; bodyweight: BodyweightEntry[]; warnings: string[] }
 
 /** Top-level config keys applyConfig reads. Anything else is reported, so a typo is not silently dropped. */
-export const CONFIG_KEYS = ['_readme', 'targets', 'safetyCues', 'gymProfiles', 'importRules', 'dietChecklist', 'bodyweight'];
+export const CONFIG_KEYS = ['_readme', 'gender', 'targets', 'safetyCues', 'gymProfiles', 'importRules', 'dietChecklist', 'bodyweight'];
+
+/** Reads a gender answer ("female", "Woman", "F", ...); undefined when it is neither. */
+export function parseGender(v: unknown): Settings['gender'] | undefined {
+  const g = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  if (['female', 'woman', 'f'].includes(g)) return 'female';
+  if (['male', 'man', 'm'].includes(g)) return 'male';
+  return undefined;
+}
 
 /** Apply an imported my-config.json onto current settings. Unknown or invalid fields are ignored with a warning. */
 export function applyConfig(current: Settings, raw: unknown): ConfigResult {
@@ -43,6 +52,11 @@ export function applyConfig(current: Settings, raw: unknown): ConfigResult {
   const s: Settings = structuredClone(current);
   const warnings: string[] = [];
   for (const k of Object.keys(c)) if (!CONFIG_KEYS.includes(k)) warnings.push(`Ignored unknown field "${k}".`);
+
+  if (c.gender !== undefined) {
+    const g = parseGender(c.gender);
+    if (g) s.gender = g; else warnings.push('Ignored "gender": use "male" or "female".');
+  }
 
   const t = obj(c.targets);
   if (t) {

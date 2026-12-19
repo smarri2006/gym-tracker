@@ -68,6 +68,11 @@ export function SettingsView() {
             {seed.cycle.map((d, i) => <option key={i} value={i}>{i + 1} · {st.templates.get(d)?.name ?? d}</option>)}
           </select>
         </Setting>
+        <Setting label="Gender" sub="Picks the body shown in the muscle map and form animations.">
+          <span class="seg" style={{ width: '170px' }}>
+            {(['male', 'female'] as const).map(g => <button key={g} class={s.gender === g ? 'on' : ''} aria-pressed={s.gender === g} onClick={e => { e.preventDefault(); void saveSettings({ gender: g }); }}>{g === 'male' ? 'Male' : 'Female'}</button>)}
+          </span>
+        </Setting>
         <Setting label="Sets per exercise" sub="How many sets each exercise starts with. Add or remove sets during a workout as usual.">
           <span class="seg" style={{ width: '120px' }}>
             {([2, 3] as const).map(n => <button key={n} class={(s.defaultSets === 2 ? 2 : 3) === n ? 'on' : ''} aria-pressed={(s.defaultSets === 2 ? 2 : 3) === n} onClick={e => { e.preventDefault(); void setDefaultSets(n); }}>{n}</button>)}

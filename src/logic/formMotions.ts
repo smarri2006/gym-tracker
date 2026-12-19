@@ -5,7 +5,7 @@
  */
 import type { Exercise } from '../types';
 import {
-  add, Builder, clamp, dir, lerp, mix, mul, norm, sag, side, solve, sstep, sub,
+  type Figure, add, Builder, clamp, dir, lerp, mix, mul, norm, sag, side, solve, sstep, sub,
   type Arm, type Camera, type Limb, type Pose, type Skeleton, type V3
 } from './rig';
 
@@ -744,11 +744,11 @@ export function motionFor(ex: Pick<Exercise, 'id' | 'name' | 'muscles' | 'tracki
 }
 
 /** One frame of a motion at time `t` in periods (any real number; it loops). */
-export function renderMotion(id: MotionId, t: number) {
+export function renderMotion(id: MotionId, t: number, figure: Figure = 'male') {
   const m: Motion = MOTIONS[id];
   const x = t - Math.floor(t);
   const p = m.cycle ? x : repPhase(x);
-  const k = solve(m.pose(p));
+  const k = solve(m.pose(p), figure);
   const b = new Builder(m.cam);
   m.props?.(k, b, p);
   b.figure(k);
@@ -756,10 +756,10 @@ export function renderMotion(id: MotionId, t: number) {
 }
 
 /** View box that fits the whole loop, so the camera never moves. */
-export function motionBox(id: MotionId, pad = 14): [number, number, number, number] {
+export function motionBox(id: MotionId, pad = 14, figure: Figure = 'male'): [number, number, number, number] {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < 24; i++) {
-    const { box } = renderMotion(id, i / 24);
+    const { box } = renderMotion(id, i / 24, figure);
     x0 = Math.min(x0, box.x0); y0 = Math.min(y0, box.y0); x1 = Math.max(x1, box.x1); y1 = Math.max(y1, box.y1);
   }
   return [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad];

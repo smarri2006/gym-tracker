@@ -1,11 +1,11 @@
 import { useMemo } from 'preact/hooks';
-import { BACK, FRONT, silhouettePath, type Shape } from './bodyShapes';
+import { FIGURES, type Shape } from './bodyShapes';
+import { useStore } from '../store';
 import type { RangeStatus } from '../logic/scoring';
 
 export type Fill = { color: string };
 
 let instance = 0;
-const SIL = silhouettePath();
 const MIRROR = 'matrix(-1 0 0 1 200 0)';
 
 /**
@@ -20,6 +20,7 @@ export function MuscleMap(props: {
   labels?: boolean;
 }) {
   const uid = useMemo(() => `mm${++instance}`, []);
+  const body = FIGURES[useStore().settings.gender === 'female' ? 'female' : 'male'];
   const labels = props.labels !== false && !props.small;
 
   const shape = (s: Shape, key: string) => {
@@ -27,6 +28,7 @@ export function MuscleMap(props: {
     if (s.kind === 'bone') return <path key={key} d={s.d} class="mm-bone" />;
     if (s.kind === 'deco') return <path key={key} d={s.d} class="mm-deco" />;
     if (s.kind === 'crease') return <path key={key} d={s.d} class="mm-crease" />;
+    if (s.kind === 'hair') return <path key={key} d={s.d} class="mm-hair" />;
     const f = props.fillFor(s.region!);
     const tappable = !!props.onRegion;
     return (
@@ -40,11 +42,11 @@ export function MuscleMap(props: {
       />
     );
   };
-  const sheen = (s: Shape, key: string) => (s.kind === 'tendon' || s.kind === 'crease' || s.kind === 'bone' ? null : <path key={key} d={s.d} fill={`url(#${uid}-sheen)`} class="mm-sheen" />);
+  const sheen = (s: Shape, key: string) => (s.kind === 'tendon' || s.kind === 'crease' || s.kind === 'bone' || s.kind === 'hair' ? null : <path key={key} d={s.d} fill={`url(#${uid}-sheen)`} class="mm-sheen" />);
 
   const fig = (shapes: Shape[], dx: number, label: string) => (
     <g transform={`translate(${dx} 0)`}>
-      <path d={SIL} class="mm-body" />
+      <path d={body.silhouette} class="mm-body" />
       {[false, true].map(mirror => (
         <g key={String(mirror)} transform={mirror ? MIRROR : undefined}>
           {shapes.map((s, i) => shape(s, `s${i}`))}
@@ -70,8 +72,8 @@ export function MuscleMap(props: {
           <stop offset="1" stop-color="#000" stop-opacity="0.38" />
         </radialGradient>
       </defs>
-      {fig(FRONT, 0, 'Front')}
-      {fig(BACK, 200, 'Back')}
+      {fig(body.front, 0, 'Front')}
+      {fig(body.back, 200, 'Back')}
     </svg>
   );
 }

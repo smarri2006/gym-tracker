@@ -5,6 +5,7 @@
  */
 
 export const EXAMPLE_CONFIG = {
+  gender: 'female',
   targets: { calories: 2400, proteinG: 140, waterGoalMl: 3000 },
   safetyCues: { enabled: true, repCap: 12, flagRirZero: true, breathingReminder: true, suggestWeightBumpWhenAllSetsHitCap: true },
   gymProfiles: ['Home gym'],
@@ -26,20 +27,22 @@ export const SETUP_PROMPT = `I use a gym and diet tracker app that is set up fro
 Interview me first. Ask a few short questions at a time and wait for my answers. Don't write the JSON until we've covered everything. If I skip a question, leave that part out.
 
 Ask me about:
-1. Units: kg or lb, for lifting and for bodyweight.
-2. My current bodyweight (optional). If I give it, add it as one bodyweight entry dated today (ask me the date if you don't know it).
-3. My goal (build muscle, lose fat or maintain), age, sex, height and how active I am. Use these to suggest a daily calorie target and a daily protein target in grams. Show me the numbers and how you got them, and let me change them.
-4. A daily water goal in ml (optional).
-5. A weekly weight-gain alert: how much gain per week, in my unit, the app should point out (optional).
-6. The gyms I train at. Each one becomes a gym profile, so history on different equipment isn't mixed. At least one.
-7. Safety cues: whether I want the app to flag sets past a rep cap and sets with 0 reps in reserve, remind me to breathe, and suggest a weight increase when every set reaches the cap. Which rep cap to use (12 if I'm not sure).
-8. What I eat on a normal day, meal by meal. For each regular food: a short label, its meal, and kcal and protein (g) per serving. Estimate the numbers for me and let me correct them. If I want a limit on how much of a food I have at once, add maxPerSitting.
-9. Which meals I'd rather type in each day instead of ticking from a list.
-10. Supplements I take, and which of them are optional.
+1. My gender, male or female. The app uses it to pick the body shown in its muscle map and exercise animations.
+2. Units: kg or lb, for lifting and for bodyweight.
+3. My current bodyweight (optional). If I give it, add it as one bodyweight entry dated today (ask me the date if you don't know it).
+4. My goal (build muscle, lose fat or maintain), age, height and how active I am. Use these, with my gender, to suggest a daily calorie target and a daily protein target in grams. Show me the numbers and how you got them, and let me change them.
+5. A daily water goal in ml (optional).
+6. A weekly weight-gain alert: how much gain per week, in my unit, the app should point out (optional).
+7. The gyms I train at. Each one becomes a gym profile, so history on different equipment isn't mixed. At least one.
+8. Safety cues: whether I want the app to flag sets past a rep cap and sets with 0 reps in reserve, remind me to breathe, and suggest a weight increase when every set reaches the cap. Which rep cap to use (12 if I'm not sure).
+9. What I eat on a normal day, meal by meal. For each regular food: a short label, its meal, and kcal and protein (g) per serving. Estimate the numbers for me and let me correct them. If I want a limit on how much of a food I have at once, add maxPerSitting.
+10. Which meals I'd rather type in each day instead of ticking from a list.
+11. Supplements I take, and which of them are optional.
 
 Then reply with the whole config in one \`\`\`json code block. Follow this format exactly:
 - Use only the keys in the example below. Leave out any section I didn't answer.
 - Numbers are plain numbers: no units, no quotes. Dates are "YYYY-MM-DD".
+- "gender" is "male" or "female".
 - "meal" is one of: ${MEALS.join(', ')}.
 - Each "id" is short, lowercase with underscores, and unique.
 - No comments in the JSON.

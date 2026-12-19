@@ -37,6 +37,8 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
 - **Swap / bank / quick add**: swap opens the bank pre-filtered to the same muscle, just today or
   permanent. Custom exercises map muscles by tapping the body map (tap once = primary 1.0,
   twice = secondary 0.5). History is keyed by exercise id, so swaps never lose history.
+- **Male or female body**: Settings → Gender (or `gender` in the config) picks the figure for the
+  muscle map and the form animations.
 - **Muscle map**: score per region = Σ working sets × muscle weight over the last 8 days.
   Under / in range / over colouring against editable ranges, gap alerts with swap suggestions.
 - **Cardio**: minutes, distance, optional average HR and a talk-test yes/no.

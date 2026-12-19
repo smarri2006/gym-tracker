@@ -136,6 +136,8 @@ export interface Settings {
   /** Play the rest alarm through a media track so it can still sound with the app in the background. */
   backgroundAlarm: boolean;
   keepAwake: boolean;
+  /** Which body the muscle map and form animations draw. */
+  gender: 'male' | 'female';
   exercisePrefs: Record<string, ExercisePrefs>;
   ranges: Record<string, [number, number]>;
   optionalRegions: string[];

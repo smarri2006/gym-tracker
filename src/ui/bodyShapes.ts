@@ -9,7 +9,7 @@
  * A point may carry a flag: 0 = sharp corner, 'h' / 'v' = horizontal / vertical tangent.
  *
  * The female figure is the same drawing passed through a smooth width warp (narrower shoulders
- * and waist, wider hips, slimmer arms) plus hair and bust lines, so every region lines up.
+ * and waist, wider hips, slimmer arms) plus hair, so every region lines up.
  */
 export interface Shape { region?: string; kind: 'muscle' | 'deco' | 'tendon' | 'bone' | 'crease' | 'hair'; d: string }
 
@@ -126,8 +126,6 @@ function build(female: boolean): FigureShapes {
   const BUN = hair(edge([[100.4, 0.8, 'h'], [95.4, 2.2], [93.4, 6.2], [95, 10.4], [100.4, 12, 'h']]));
   const HAIR_FRONT = female ? [hair(edge([[100.4, 8.2, 'h'], [90.2, 10.6], [83.6, 17.4], [81, 27.6], [81.2, 38.6], [83.4, 39.2], [84.8, 30], [86.8, 22.6], [92, 18.6], [100.4, 17.2, 'h']])), BUN] : [];
   const HAIR_BACK = female ? [hair(edge([[100.4, 8.2, 'h'], [90.2, 10.6], [83.6, 17.4], [81, 27.6], [81.4, 38.2], [83.8, 46], [88.6, 51.6], [94.6, 53.8], [100.4, 54.2, 'h']])), BUN] : [];
-  // the lower line of the bust over the chest
-  const BUST = female ? [crease('M67.4 103.6 Q66.8 117.4 77 121.8 Q88 125.4 95.6 118.6')] : [];
 
   const FRONT: Shape[] = [
     EAR, HEAD, ...HAIR_FRONT, HAND, FOOT,
@@ -181,8 +179,7 @@ function build(female: boolean): FigureShapes {
     m('hip_adductors', loop([[84, 222.6], [90.6, 222.4], [96, 224.6, 0], [97.4, 232], [97, 241], [95.8, 251], [93.8, 259], [92.4, 264, 0], [91.2, 257], [89.4, 249], [86.6, 237], [83.4, 227]])),
     // lower leg
     deco(loop([[65, 309], [68.6, 309.4], [71.2, 320], [72.8, 334], [74.2, 348], [76, 360], [76.6, 367, 0], [74.4, 364], [71, 354], [67.4, 342], [64.4, 330], [63.6, 318]])), // tibialis anterior
-    m('gastrocnemius', loop([[83.4, 316.4], [85.6, 323], [87, 333], [86.6, 343], [84.4, 352], [81.2, 360.4, 0], [79.8, 351], [79.6, 338], [80.2, 325]])),
-    ...BUST
+    m('gastrocnemius', loop([[83.4, 316.4], [85.6, 323], [87, 333], [86.6, 343], [84.4, 352], [81.2, 360.4, 0], [79.8, 351], [79.6, 338], [80.2, 325]]))
   ];
 
   const BACK: Shape[] = [

@@ -53,7 +53,7 @@ export interface Physique {
   rad: { hand: readonly [number, number]; foot: readonly [number, number]; neck: readonly [number, number]; deltoid: number };
   rings: [number, number, number, number][];
   creases: [number, number][][];
-  /** Bust, hair and bun. */
+  /** Hair and bun. */
   female: boolean;
 }
 export const PHYSIQUES: Record<Figure, Physique> = {
@@ -70,8 +70,7 @@ export const PHYSIQUES: Record<Figure, Physique> = {
     rad: { hand: [5.2, 4.8], foot: [5.8, 4.9], neck: [9.5, 8.5], deltoid: 11 },
     // a narrow waist over wider hips and glutes, and a bust; the back line still stays flat for benches
     rings: [[-0.13, 41, 25, -7], [0.04, 43, 26, -6.5], [0.3, 27, 17, 0], [0.55, 31, 20, 2.5], [0.72, 35, 25.5, 6.5], [0.86, 38, 23, 5], [0.97, 40, 18, 2], [1.1, 28, 13, -1.5]],
-    // soft lines under the bust
-    creases: [[[0.73, 0.06], [0.65, 0.22], [0.65, 0.46], [0.73, 0.64]], [[0.73, -0.06], [0.65, -0.22], [0.65, -0.46], [0.73, -0.64]]],
+    creases: [],
     female: true
   }
 };

@@ -137,7 +137,7 @@ export function TodayView(props: { goSettings: () => void }) {
             <button class="btn primary big block" disabled={!hasLoggedWork(session)} onClick={() => finish(session)}>Finish workout</button>
           )}
           {!session.completed && !hasLoggedWork(session) && (
-            <button class="btn outline block" onClick={() => skip(dayName)}>Skip {dayName}</button>
+            <button class="btn danger solid block" onClick={() => skip(dayName)}>Skip {dayName}</button>
           )}
           <button class="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => saveOrderAsTemplate(session)}>Save this order as the {dayName} template</button>
         </div>

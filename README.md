@@ -56,6 +56,11 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
   per-sitting caps, water counter, day history and a streak.
 - **Bodyweight**: log, 7-day average, trend line, weekly-gain alert.
 - **Progress**: top-set weight and volume per exercise, per-profile filter, muscle volume per cycle.
+- **Ask AI about your progress** (Progress tab): copies a compact summary (training frequency, top
+  sets and estimated 1RM trends, stalls, effort, muscle volume against targets, bodyweight trend and,
+  if tracked, diet against targets) with a prompt, for any AI chat. The AI gives an overview and tips
+  tied to the numbers, then answers questions. Nothing is sent from the app; "See what's shared" shows
+  exactly what gets copied.
 - **Past workouts with AI**: Settings → Bring in your history. Copy the prompt into any AI chat and
   share old logs in any form (spreadsheets, notes, screenshots). The AI matches exercises to the
   bank, fixes typos, sorts out one-side exercises, checks odd numbers with you, works out your split

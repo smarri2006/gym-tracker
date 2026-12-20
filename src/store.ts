@@ -11,6 +11,7 @@ import { newEntry, resizeUnstarted } from './logic/sets';
 import { defaultSide, sideGroup, sidesMode } from './logic/sides';
 import { cleanSplit, defaultSplit, editRotation, newDayId, presetSplit, splitDays, type Preset, type RotationEdit } from './logic/splits';
 import type { HistoryPlan, PlanContext, PromptContext } from './logic/historyImport';
+import type { ProgressContext } from './logic/progressPrompt';
 
 export const seed = seedJson as unknown as Seed;
 export const regions: Region[] = seed.regions;
@@ -302,6 +303,15 @@ export async function importHistory(plan: HistoryPlan) {
   for (const s of plan.sessions) state.sessions.set(s.date, s);
   if (plan.split) await saveSplit(plan.split, plan.splitIndex);
   else notify();
+}
+
+/** Everything the "Ask AI about my progress" summary reads. */
+export function progressContext(): ProgressContext {
+  return {
+    today: state.today, sessions: [...state.sessions.values()], exercises: state.exercises, templates: state.templates,
+    split: state.split, regions, windowDays: seed.defaultTargets.windowDays, bodyweight: state.bodyweight, diet: state.diet,
+    settings: state.settings, sideMode: sidesFor
+  };
 }
 
 // ---------- diet / bodyweight ----------

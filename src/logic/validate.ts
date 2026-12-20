@@ -51,5 +51,7 @@ export function cleanNumber(v: unknown, kind: FieldKind): number | null {
 
 export function fmtNum(n: number | null | undefined, digits = 1): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return '';
-  return Number.isInteger(n) ? String(n) : n.toFixed(digits).replace(/\.?0+$/, '');
+  if (Number.isInteger(n)) return String(n);
+  const s = n.toFixed(digits);
+  return s.includes('.') ? s.replace(/\.?0+$/, '') : s; // trim zeros after the point only: 30, not 3
 }

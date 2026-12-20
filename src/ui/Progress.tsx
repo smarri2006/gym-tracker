@@ -10,6 +10,7 @@ import { pushSheet, closeSheet } from './common';
 import { openEditSession } from './EditSession';
 import { summarize } from './Today';
 import { Icon } from './icons';
+import { AskAICard } from './AskAI';
 
 export function ProgressView() {
   const st = useStore();
@@ -63,6 +64,7 @@ export function ProgressView() {
           <Icon name="chevronDown" size={14} class="muted" />
         </label>
       </header>
+      {(sessions.length > 0 || st.bodyweight.length > 0) && <AskAICard />}
       <div class="seg">
         {(['exercise', 'muscles', 'sessions'] as const).map(t => <button key={t} class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
       </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRESETS, REST, cleanSplit, defaultSplit, editRotation, newDayId, presetSplit, shortLabel, splitDays } from '../src/logic/splits';
-import { advance, currentDayType } from '../src/logic/cycle';
+import { advance, currentDayType, skipDay } from '../src/logic/cycle';
 import { bank, seed } from './fixtures';
 
 describe('split', () => {
@@ -57,5 +57,16 @@ describe('split', () => {
     const { split } = presetSplit(PRESETS[0], new Set(bank.keys()));
     expect(currentDayType(split.days, { index: 3 }, '2026-01-01')).toBe('preset_ppl_push');
     expect(advance(split.days, { index: 6 }, REST)).toEqual({ index: 0 });
+  });
+
+  it('skipping a day moves the cycle on without anything logged, like finishing it', () => {
+    const days = ['push', 'pull', 'legs', REST];
+    expect(skipDay(days, { index: 0 }, '2026-02-01')).toEqual({ index: 1 });
+    expect(skipDay(days, { index: 3 }, '2026-02-01')).toEqual({ index: 0 });
+    // doing a different day today: skipping it moves on as finishing it would, and drops the choice
+    const picked = { index: 0, override: { date: '2026-02-01', dayType: 'legs' } };
+    expect(skipDay(days, picked, '2026-02-01')).toEqual({ index: 3 });
+    // an old choice from another date doesn't count
+    expect(skipDay(days, { index: 1, override: { date: '2026-01-31', dayType: 'legs' } }, '2026-02-01')).toEqual({ index: 2 });
   });
 });

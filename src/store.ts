@@ -4,7 +4,7 @@ import * as DB from './db';
 import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise, ExercisePrefs, Region, Seed, Session, Settings, SidesMode, Split } from './types';
 import { defaultSettings, applyConfig } from './logic/config';
 import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge';
-import { advance, currentDayType } from './logic/cycle';
+import { advance, currentDayType, skipDay as skipCycleDay } from './logic/cycle';
 import { today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
 import { newEntry, resizeUnstarted } from './logic/sets';
@@ -248,6 +248,14 @@ export async function completeSession(s: Session) {
 }
 
 export async function reopenSession(s: Session) { await saveSession({ ...s, completed: false }); }
+
+/** Skip today's day without logging it: the cycle moves on and today shows the next day. */
+export async function skipToday() {
+  state.cycle = skipCycleDay(state.split.days, state.cycle, state.today);
+  await DB.kvSet('cycle', state.cycle);
+  dropUnstartedToday();
+  notify();
+}
 
 export async function setCycleIndex(index: number) {
   state.cycle = { index };

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { CardioLog, Entry, Exercise, FaultReason, Session, SetRow } from '../types';
 import {
-  state, useStore, dayChoices, todaySession, saveSession, completeSession, reopenSession, setOverride,
+  state, useStore, dayChoices, todaySession, saveSession, completeSession, reopenSession, setOverride, skipToday,
   saveSettings, saveTemplate, todayDayType, hasLoggedWork, makeEntry, prefsFor, sameSideAs, sidesFor
 } from '../store';
 import { FAULT_LABELS, cleanSets, emptySet, isFaultReason, lastEntryFor, workingSets } from '../logic/sets';
@@ -9,6 +9,7 @@ import { entryRecords, priorSets, type SetRecord } from '../logic/records';
 import { fmtReps, isSplit, setSplitReps, sideGroup, splitDiffers, splitEntry, unsplitEntry } from '../logic/sides';
 import { setFlags, suggestBump } from '../logic/safety';
 import { fmtDate, daysBetween, parseISODate } from '../logic/dates';
+import { skipDay } from '../logic/cycle';
 import { fmtNum } from '../logic/validate';
 import { shortLabel } from '../logic/splits';
 import { NumField, pushSheet, closeSheet, popSheet, toast, confirmDialog } from './common';
@@ -135,6 +136,9 @@ export function TodayView(props: { goSettings: () => void }) {
           {!session.completed && (
             <button class="btn primary big block" disabled={!hasLoggedWork(session)} onClick={() => finish(session)}>Finish workout</button>
           )}
+          {!session.completed && !hasLoggedWork(session) && (
+            <button class="btn outline block" onClick={() => skip(dayName)}>Skip {dayName}</button>
+          )}
           <button class="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => saveOrderAsTemplate(session)}>Save this order as the {dayName} template</button>
         </div>
       )}
@@ -150,6 +154,17 @@ function needsBackupReminder(): boolean {
     ...state.diet.keys()
   ].sort();
   return dates.length > 0 && daysBetween(dates[0], state.today) >= 14;
+}
+
+/** Skip today's day (missed it, want to carry on with the cycle) after a confirm. Shown only before any set is logged. */
+async function skip(dayName: string) {
+  const days = state.split.days;
+  const next = days[skipDay(days, state.cycle, state.today).index];
+  const nextName = next === 'rest' ? 'a rest day' : state.templates.get(next)?.name ?? next;
+  if (!confirmDialog(`Skip ${dayName} today? Nothing is logged, and today moves on to ${nextName}.`)) return;
+  await skipToday();
+  window.scrollTo(0, 0);
+  toast(`Skipped ${dayName}`);
 }
 
 async function finish(s: Session) {

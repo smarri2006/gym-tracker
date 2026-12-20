@@ -31,7 +31,8 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
   full body, body part). The default is an 8-day Arnold-style cycle (chest/back, legs/abs,
   arms/shoulders, cardio, ×2 minus cardio, rest).
 - **Today**: the next day of your split, advancing when you finish a workout; "Change day" to do
-  another day instead. Working sets with
+  another day instead, or "Skip" (before logging anything) to move on to the next day without logging
+  this one. Working sets with
   weight, reps, RIR (0-3), optional warmup, prefills from the last session in the same gym profile
   and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set, with an
   optional time per exercise. The screen stays awake from your first set until you finish.

@@ -20,3 +20,11 @@ export function advance(cycle: string[], state: CycleState, doneDayType: string)
   }
   return { index: (idx + 1) % n };
 }
+
+/**
+ * Skip today: the cycle moves on exactly as if today's day had been finished, but nothing is
+ * logged. Today then shows the next day. Clears any "doing a different day" choice.
+ */
+export function skipDay(cycle: string[], state: CycleState, date: string): CycleState {
+  return advance(cycle, state, currentDayType(cycle, state, date));
+}

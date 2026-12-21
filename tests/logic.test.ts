@@ -7,7 +7,7 @@ import { setFlags, suggestBump } from '../src/logic/safety';
 import { applyConfig, defaultSettings, profileForDate } from '../src/logic/config';
 import { mergeExercises, mergeTemplates } from '../src/logic/seedMerge';
 import { lastEntryFor, topSet, entryVolume, newEntry, resizeUnstarted } from '../src/logic/sets';
-import { addDays } from '../src/logic/dates';
+import { DAY_STARTS_AT_HOUR, addDays, today } from '../src/logic/dates';
 import sample from '../data/sample-config.json';
 import { bank, seed, session, set } from './fixtures';
 
@@ -174,5 +174,17 @@ describe('bodyweight', () => {
     expect(ma[6].avg).toBeCloseTo(70.3, 5);
     expect(weeklyChange(entries, '2026-01-14')).toBeCloseTo(0.7, 5);
     expect(weeklyChange(entries.slice(0, 2), '2026-01-02')).toBeNull();
+  });
+});
+
+describe('app day', () => {
+  it('starts at 3 am local time', () => {
+    expect(DAY_STARTS_AT_HOUR).toBe(3);
+    expect(today(new Date(2026, 11, 21, 23, 50))).toBe('2026-12-21');
+    expect(today(new Date(2026, 11, 22, 0, 30))).toBe('2026-12-21');
+    expect(today(new Date(2026, 11, 22, 2, 59, 59))).toBe('2026-12-21');
+    expect(today(new Date(2026, 11, 22, 3, 0))).toBe('2026-12-22');
+    expect(today(new Date(2027, 0, 1, 1, 0))).toBe('2026-12-31'); // across a year
+    expect(today(new Date(2026, 2, 1, 2, 0))).toBe('2026-02-28'); // across a month
   });
 });

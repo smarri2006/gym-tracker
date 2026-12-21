@@ -5,7 +5,14 @@ export function toISODate(d: Date): string {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
-export function today(): string { return toISODate(new Date()); }
+/** The app's day starts at this local hour, so a late session (say 11 pm to 1 am) stays one day. */
+export const DAY_STARTS_AT_HOUR = 3;
+/** Today's date for the app: before 3 am it is still the previous day. Uses the local clock hour, so it is DST-safe. */
+export function today(now: Date = new Date()): string {
+  const d = new Date(now);
+  if (d.getHours() < DAY_STARTS_AT_HOUR) d.setDate(d.getDate() - 1);
+  return toISODate(d);
+}
 export function parseISODate(s: string): Date {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);

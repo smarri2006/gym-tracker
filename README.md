@@ -32,7 +32,8 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
   arms/shoulders, cardio, ×2 minus cardio, rest).
 - **Today**: the next day of your split, advancing when you finish a workout; "Change day" to do
   another day instead, or "Skip" (before logging anything) to move on to the next day without logging
-  this one. Working sets with
+  this one. The app's day starts at 3 am, so a late session (say 11 pm to 1 am) counts
+  as one day, and a workout in progress is never switched away from: the new day starts once it's finished. Working sets with
   weight, reps, RIR (0-3), optional warmup, prefills from the last session in the same gym profile
   and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set, with an
   optional time per exercise. The screen stays awake from your first set until you finish.

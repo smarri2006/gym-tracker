@@ -88,8 +88,18 @@ async function requestPersist() {
   } catch { /* not supported */ }
 }
 
-/** Re-check the date (app may stay open past midnight). */
-export function refreshToday() { const t = today(); if (t !== state.today) { state.today = t; notify(); } }
+/**
+ * Re-check the date (the app may stay open past 3 am). A workout in progress keeps its day: the
+ * switch waits until it is finished, so a late session is never split across two dates.
+ */
+export function refreshToday() {
+  const t = today();
+  if (t === state.today) return;
+  const s = state.sessions.get(state.today);
+  if (s && !s.completed && hasLoggedWork(s)) return;
+  state.today = t;
+  notify();
+}
 
 // ---------- settings ----------
 export async function saveSettings(patch: Partial<Settings>) {
@@ -246,6 +256,7 @@ export async function completeSession(s: Session) {
   state.cycle = advance(state.split.days, state.cycle, s.dayType);
   await DB.kvSet('cycle', state.cycle);
   notify();
+  refreshToday(); // a workout that ran past the day switch: move on to the new day now
 }
 
 export async function reopenSession(s: Session) { await saveSession({ ...s, completed: false }); }

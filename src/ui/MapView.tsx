@@ -23,8 +23,10 @@ export function MapView() {
 
   const today = todaySession();
   const tpl = st.templates.get(today.dayType);
-  const alerts = gapAlerts(regions, scores, ranges, optionalRegions, bankList(), [...(tpl?.extras ?? []), ...(tpl?.main ?? [])]);
   const programmed = st.split.days.flatMap(d => st.templates.get(d)?.main ?? []);
+  // of several versions (dumbbell, machine, cable), suggest the one already in the split or the log
+  const known = new Set([...programmed, ...st.split.days.flatMap(d => st.templates.get(d)?.extras ?? []), ...sessions.flatMap(s => s.entries.filter(e => e.sets.some(x => x.done)).map(e => e.exerciseId))]);
+  const alerts = gapAlerts(regions, scores, ranges, optionalRegions, bankList(), [...(tpl?.extras ?? []), ...(tpl?.main ?? [])], known);
   const never = neverLogged(programmed, sessions, st.exercises);
   const inRange = regions.filter(r => status(r.id) === 'in').length;
 

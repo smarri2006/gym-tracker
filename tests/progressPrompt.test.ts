@@ -56,7 +56,7 @@ describe('progress summary', () => {
   });
 
   it('gives each exercise its trend, best, effort and stalls, with one-side work apart', () => {
-    const lat = line('- Lat Pulldown:');
+    const lat = line('- Lat Pulldown (Cable):');
     expect(lat).toContain('5 sessions');
     expect(lat).toContain('top set 50×10 (2026-01-20) → 55×7 (2026-02-27)');
     expect(lat).toContain('best ever 60×8 (2025-10-01)');
@@ -99,8 +99,8 @@ describe('progress summary', () => {
 
   it('splits exercises by gym when more than one is used', () => {
     const two = progressSummary(ctx({ sessions: [workout('2026-02-01', 'chest_back', [{ sets: [s(50, 10)] }]), workout('2026-02-02', 'chest_back', [{ sets: [s(40, 10)] }], 'Gym B')] }));
-    expect(two).toContain('- Lat Pulldown at Gym A:');
-    expect(two).toContain('- Lat Pulldown at Gym B:');
+    expect(two).toContain('- Lat Pulldown (Cable) at Gym A:');
+    expect(two).toContain('- Lat Pulldown (Cable) at Gym B:');
   });
 });
 

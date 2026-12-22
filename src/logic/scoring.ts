@@ -49,7 +49,7 @@ export interface GapAlert { regionId: string; regionName: string; score: number;
 
 export function gapAlerts(
   regions: Region[], scores: Record<string, RegionScore>, ranges: Record<string, [number, number]>,
-  optional: string[], bank: Exercise[], preferIds: string[] = []
+  optional: string[], bank: Exercise[], preferIds: string[] = [], knownIds?: Set<string>
 ): GapAlert[] {
   const alerts: GapAlert[] = [];
   for (const r of regions) {
@@ -57,16 +57,16 @@ export function gapAlerts(
     const range = ranges[r.id];
     const score = scores[r.id]?.score ?? 0;
     if (!range || score >= range[0]) continue;
-    alerts.push({ regionId: r.id, regionName: r.name, score, min: range[0], suggestion: suggestFor(r.id, bank, preferIds) });
+    alerts.push({ regionId: r.id, regionName: r.name, score, min: range[0], suggestion: suggestFor(r.id, bank, preferIds, knownIds) });
   }
   return alerts.sort((a, b) => (a.score - a.min) - (b.score - b.min));
 }
 
-/** Best exercise to swap in for a region: primary for it; prefer listed ids, then favorites, then low strain. */
-export function suggestFor(regionId: string, bank: Exercise[], preferIds: string[] = []): Exercise | undefined {
+/** Best exercise to swap in for a region: primary for it; prefer listed ids, then favorites, then ones the user already does, then low strain. */
+export function suggestFor(regionId: string, bank: Exercise[], preferIds: string[] = [], knownIds?: Set<string>): Exercise | undefined {
   const cands = bank.filter(e => !e.oneOff && (e.muscles[regionId] ?? 0) >= 1);
   const rank = (e: Exercise) =>
-    (preferIds.includes(e.id) ? 0 : 10) + (e.favorite ? 0 : 5) + (e.strain === 'low' ? 0 : e.strain === 'moderate' ? 1 : 2);
+    (preferIds.includes(e.id) ? 0 : 10) + (e.favorite ? 0 : 5) + (knownIds?.has(e.id) ? 0 : 3) + (e.strain === 'low' ? 0 : e.strain === 'moderate' ? 1 : 2);
   return cands.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))[0];
 }
 

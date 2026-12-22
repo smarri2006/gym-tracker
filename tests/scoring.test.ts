@@ -63,6 +63,13 @@ describe('gap alerts', () => {
   it('suggestFor only returns primaries', () => {
     expect(suggestFor('soleus', [...bank.values()])?.id).toBe('seated_calf_raise');
   });
+  it('suggests the version of an exercise the user already does', () => {
+    const all = [...bank.values()];
+    expect(suggestFor('delt_side', all, [], new Set(['lateral_raise_machine']))?.id).toBe('lateral_raise_machine');
+    expect(suggestFor('delt_side', all, ['lateral_raise'], new Set(['lateral_raise_machine']))?.id).toBe('lateral_raise');
+    const fav = all.map(e => (e.id === 'cable_lateral_raise' ? { ...e, favorite: true } : e));
+    expect(suggestFor('delt_side', fav, [], new Set(['lateral_raise_machine']))?.id).toBe('cable_lateral_raise');
+  });
   it('neverLogged lists programmed exercises without working sets', () => {
     const s = [session('2026-01-03', [['pec_dec', [set(30, 10)]], ['lat_pulldown', [set(30, 10, false)]]])];
     expect(neverLogged(['pec_dec', 'lat_pulldown', 'seated_row'], s, bank)).toEqual(['lat_pulldown', 'seated_row']);

@@ -566,7 +566,7 @@ function openEntryMenu(session: Session, entry: Entry, ex: Exercise) {
       {ex.tracking !== 'duration_distance' && (
         <MenuRow icon="clock" label="Rest time & sides" sub={`Rest ${fmtRest(restFor(ex.id))}`} onClick={() => { closeSheet(id); openExerciseSettings(ex); }} />
       )}
-      <MenuRow icon="file" label="Variant tag" sub={entry.variant ? entry.variant : 'e.g. dumbbell vs machine'} onClick={() => { closeSheet(id); openVariant(session, entry); }} />
+      <MenuRow icon="file" label="Variant tag" sub={entry.variant ? entry.variant : 'e.g. wide grip or rope'} onClick={() => { closeSheet(id); openVariant(session, entry); }} />
       <MenuRow icon="trash" label={past ? 'Remove from this workout' : 'Remove from today'} danger onClick={() => {
         if (entry.sets.some(s => s.done) && !confirmDialog('This removes the logged sets for this exercise. Continue?')) return;
         session.entries = session.entries.filter(e => e !== entry);
@@ -577,7 +577,7 @@ function openEntryMenu(session: Session, entry: Entry, ex: Exercise) {
 }
 
 function openVariant(session: Session, entry: Entry) {
-  const known = new Set<string>(['dumbbell', 'machine', 'cable', 'barbell', 'smith']);
+  const known = new Set<string>(['smith', 'wide grip', 'close grip', 'rope']);
   for (const s of state.sessions.values()) for (const e of s.entries) if (e.exerciseId === entry.exerciseId && e.variant) known.add(e.variant);
   let text = entry.variant ?? '';
   const id = pushSheet('Variant tag', () => (

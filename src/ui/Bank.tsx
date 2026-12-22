@@ -31,6 +31,8 @@ export function openBank(opts: BankOpts) {
 
 const EQUIPMENT = ['machine', 'cable', 'dumbbell', 'barbell', 'ez_bar', 'bodyweight', 'cardio'];
 
+const searchText = (s: string) => s.toLowerCase().replace(/[^a-z0-9°]+/g, ' ');
+
 export function BankList(opts: BankOpts) {
   const [q, setQ] = useState('');
   const [region, setRegion] = useState<string>(opts.region ?? '');
@@ -38,10 +40,11 @@ export function BankList(opts: BankOpts) {
   const [favOnly, setFavOnly] = useState(false);
   const [limit, setLimit] = useState(25);
 
-  const ql = q.trim().toLowerCase();
+  // every word has to match, in any order: "machine lateral raise" finds "Lateral Raise (Machine)"
+  const words = searchText(q).split(' ').filter(Boolean);
   const list = bankList()
     .filter(e => e.id !== opts.excludeId)
-    .filter(e => !ql || e.name.toLowerCase().includes(ql) || e.group.includes(ql))
+    .filter(e => { const t = searchText(`${e.name} ${e.group} ${e.equipment}`); return words.every(w => t.includes(w)); })
     .filter(e => !region || (e.muscles[region] ?? 0) > 0)
     .filter(e => !equip || e.equipment === equip)
     .filter(e => !favOnly || e.favorite)

@@ -19,7 +19,7 @@ describe('history prompt', () => {
   });
   it('carries the format, the exercise list, the muscles and the current split', () => {
     expect(p).toContain('"barbell_bench_press"');
-    expect(p).toContain('lat_pulldown: Lat Pulldown (can be one side)');
+    expect(p).toContain('lat_pulldown: Lat Pulldown (Cable) (can be one side)');
     expect(p).toContain('treadmill: Treadmill (cardio)');
     expect(p).toContain(seed.regions[0].id);
     expect(p).toContain('Arnold split: Chest / Back, Rest');

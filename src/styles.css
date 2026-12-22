@@ -359,3 +359,18 @@ textarea.prompt-text { font-size: 0.8rem; font-family: ui-monospace, SFMono-Regu
 .form-anim .fa-floor { fill: #17140f; stroke: none; }
 .fa-paused { position: absolute; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 2px; font-size: 0.75rem; color: var(--muted); }
 .setup-card.alt { background: linear-gradient(135deg, #15110c, #0e0e0e 70%); }
+
+/* ---------- water ---------- */
+.water { display: flex; flex-direction: column; gap: 14px; }
+.water .water-icon { color: #4fb3f6; }
+.water .link { min-height: 0; padding: 6px 0; margin: -6px 0; display: inline; }
+.glasses { display: grid; gap: 12px 3px; justify-items: center; }
+.glass { position: relative; display: block; width: 100%; max-width: 34px; }
+.glass svg { display: block; width: 100%; overflow: visible; }
+.glass-back { fill: #ffffff0a; }
+.glass-rim { fill: none; stroke: #8f9aa3; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.glass-shine { fill: none; stroke: #fff; stroke-opacity: 0.35; stroke-width: 1.2; stroke-linecap: round; }
+.glass-water { transition: transform 0.35s ease-out; }
+.glass.goal .glass-rim { stroke: var(--text); stroke-width: 1.8; }
+.glass.goal::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 5px solid var(--text); }
+@media (prefers-reduced-motion: reduce) { .glass-water { transition: none; } }

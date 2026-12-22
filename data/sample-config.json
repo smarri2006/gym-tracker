@@ -1,7 +1,8 @@
 {
   "_readme": "SAMPLE ONLY. Fake values for tests and screenshots. Copy to my-config.json (gitignored) and edit, then import in Settings.",
   "gender": "male",
-  "targets": { "calories": 2000, "proteinG": 100, "waterGoalMl": 2000 },
+  "targets": { "calories": 2000, "proteinG": 100, "waterGoalMl": 2400 },
+  "waterTracker": { "glassMl": 200, "barMax": 15, "step": 1, "goalGlasses": { "rest": 11, "default": 12, "training": 14 } },
   "safetyCues": {
     "enabled": true,
     "repCap": 12,

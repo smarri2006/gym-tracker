@@ -11,6 +11,8 @@ describe('cells', () => {
   it('header first line only', () => {
     expect(headerName('Pec Dec\n(Chest)')).toBe('Pec Dec');
     expect(headerName('Leg Press (Quads)')).toBe('Leg Press');
+    expect(headerName('Lateral Raise (Machine)\n(Side delts)')).toBe('Lateral Raise (Machine)');
+    expect(headerName('Lateral Raise (Side delts)')).toBe('Lateral Raise');
     expect(headerName(5)).toBeNull();
   });
   it('dates', () => {

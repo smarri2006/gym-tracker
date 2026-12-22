@@ -24,10 +24,16 @@ const HEADER_ROW = 2; // spreadsheet row 3
 
 export function normName(s: string): string { return s.toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
-/** Header text: first line only, and any trailing "(muscle label)" removed. */
+/** The words of an exercise name, singular and in a fixed order, so "Machine Lateral Raises" equals "Lateral Raise (Machine)". */
+export function nameWords(s: string): string {
+  return s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(w => w.replace(/([^s])s$/, '$1')).sort().join(' ');
+}
+const EQUIPMENT_LABEL = /^(machine|cables?|dumbbells?|barbell|ez[ -]?bar|bodyweight)$/i;
+
+/** Header text: first line only, and any trailing "(muscle label)" removed. Equipment in brackets is part of the name. */
 export function headerName(v: CellValue): string | null {
   if (typeof v !== 'string') return null;
-  const first = v.split(/\r?\n/)[0].replace(/\([^)]*\)\s*$/, '').trim();
+  const first = v.split(/\r?\n/)[0].replace(/\(([^)]*)\)\s*$/, (all, label: string) => (EQUIPMENT_LABEL.test(label.trim()) ? all : '')).trim();
   return first || null;
 }
 
@@ -131,7 +137,8 @@ export function resolveName(name: string, bank: Exercise[]): { id: string | null
   const n = normName(name);
   if (ALIASES[n]) return { id: ALIASES[n], confirm: CONFIRM_ALIASES.has(n) };
   const hit = bank.find(e => normName(e.name) === n || normName(e.id) === n)
-    ?? bank.find(e => normName(e.name) === n.replace(/s$/, '') || normName(e.id) === n.replace(/s$/, ''));
+    ?? bank.find(e => normName(e.name) === n.replace(/s$/, '') || normName(e.id) === n.replace(/s$/, ''))
+    ?? bank.find(e => nameWords(e.name) === nameWords(name));
   return { id: hit?.id ?? null, confirm: false };
 }
 

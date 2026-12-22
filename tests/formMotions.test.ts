@@ -10,9 +10,27 @@ describe('form motions', () => {
   it('gives every exercise in the bank a motion', () => {
     for (const ex of seed.exercises) expect(motionFor(ex), ex.id).not.toBeNull();
   });
+  it('gives each version of an exercise its own equipment and animation', () => {
+    const families = new Map<string, typeof seed.exercises>();
+    for (const ex of seed.exercises) {
+      const base = ex.name.match(/^(.*) \((Machine|Cable|Dumbbell|Barbell|EZ Bar)\)$/);
+      if (!base) continue;
+      expect(ex.equipment, ex.id).toBe(base[2].toLowerCase().replace(' ', '_'));
+      families.set(base[1], [...(families.get(base[1]) ?? []), ex]);
+    }
+    expect(families.get('Lateral Raise')!.map(e => e.equipment).sort()).toEqual(['cable', 'dumbbell', 'machine']);
+    for (const [name, list] of families) expect(new Set(list.map(e => motionFor(e))).size, name).toBe(list.length);
+  });
+  it('folds the elbows behind the head on overhead extensions', () => {
+    for (const id of ['overhead_extension', 'overhead_extension_db'] as const) for (const p of [0, 0.25, 0.5]) {
+      const a = solve(MOTIONS[id].pose(p)).arms[0];
+      expect(a.w[0], `${id} ${p}`).toBeLessThan(a.e[0]);
+    }
+  });
   it('falls back on the name, then the main muscle, for custom exercises', () => {
     expect(motionFor({ id: 'c1', name: 'Cable Hammer Curl', muscles: {}, tracking: 'weight_reps' })).toBe('hammer_curl');
     expect(motionFor({ id: 'c2', name: 'Thing', muscles: { quads: 1, glutes: 0.5 }, tracking: 'weight_reps' })).toBe('goblet_squat');
+    expect(motionFor({ id: 'c5', name: 'Machine Lateral Raise', muscles: {}, tracking: 'weight_reps' })).toBe('lateral_raise_machine');
     expect(motionFor({ id: 'c3', name: 'Stairmaster', muscles: {}, tracking: 'duration_distance' })).toBe('walk');
     expect(motionFor({ id: 'c4', name: 'Thing', muscles: {}, tracking: 'weight_reps' })).toBeNull();
   });

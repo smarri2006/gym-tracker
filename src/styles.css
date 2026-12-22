@@ -135,6 +135,8 @@ h3 { font-size: 1.15rem; margin: 0; }
 
 /* ---------- inputs ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; color: var(--muted); }
+/* 16px or more: iOS zooms the page when a field with smaller text gets focus */
+.field .text, .field .select { font-size: 1rem; }
 .text, .select, input.num {
   min-height: var(--tap); border-radius: 12px; border: 1px solid transparent; background: var(--s2); padding: 10px 12px; width: 100%; color: var(--text);
 }

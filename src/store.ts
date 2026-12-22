@@ -9,6 +9,7 @@ import { today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
 import { waterDay, type WaterDay } from './logic/water';
 import { newEntry, resizeUnstarted } from './logic/sets';
+import { renameInSettings } from './logic/gyms';
 import { defaultSide, sideGroup, sidesMode } from './logic/sides';
 import { cleanSplit, defaultSplit, editRotation, newDayId, presetSplit, splitDays, type Preset, type RotationEdit } from './logic/splits';
 import type { HistoryPlan, PlanContext, PromptContext } from './logic/historyImport';
@@ -109,6 +110,23 @@ export async function saveSettings(patch: Partial<Settings>) {
   state.settings = { ...state.settings, ...patch };
   await DB.kvSet('settings', state.settings);
   notify();
+}
+
+/** Rename a gym in the settings and on every workout logged there, all in one transaction. Returns how many saved workouts changed. */
+export async function renameGym(from: string, to: string): Promise<number> {
+  const settings = { ...state.settings, ...renameInSettings(state.settings, from, to) };
+  // a removed gym with the same name in other letters joins this one
+  const moved = [...state.sessions.values()].filter(s => s.profile === from || s.profile.toLowerCase() === to.toLowerCase());
+  const tx = (await DB.db()).transaction(['kv', 'sessions'], 'readwrite');
+  const saved = new Set(await tx.objectStore('sessions').getAllKeys()); // today's workout may not be saved yet
+  const write = moved.filter(s => saved.has(s.date));
+  for (const s of write) void tx.objectStore('sessions').put({ ...structuredClone(s), profile: to });
+  void tx.objectStore('kv').put(settings, 'settings');
+  await tx.done;
+  for (const s of moved) s.profile = to;
+  state.settings = settings;
+  notify();
+  return write.length;
 }
 
 /** Change the default set count, and apply it to today's workout if nothing is logged in it yet. */

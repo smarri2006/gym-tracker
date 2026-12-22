@@ -8,6 +8,7 @@ export const EXAMPLE_CONFIG = {
   gender: 'female',
   trackDiet: true,
   targets: { calories: 2400, proteinG: 140, waterGoalMl: 3000 },
+  waterTracker: { glassMl: 250, barMax: 14, goalGlasses: { rest: 11, default: 12, training: 13 } },
   safetyCues: { enabled: true, repCap: 12, flagRirZero: true, breathingReminder: true, suggestWeightBumpWhenAllSetsHitCap: true },
   gymProfiles: ['Home gym'],
   dietChecklist: {
@@ -41,13 +42,13 @@ Ask me about:
 5. Safety cues: whether I want the app to flag sets past a rep cap and sets with 0 reps in reserve, remind me to breathe, and suggest a weight increase when every set reaches the cap. Rep cap: suggest 12 if I'm not sure.
 6. A weekly weight-gain alert: the app points it out when I gain faster than this per week, in my unit. To suggest one, ask my goal; for building muscle, about 0.5% of bodyweight per week.
 7. (diet) A daily calorie target and a daily protein target in grams. If I don't have them, ask my goal (build muscle, lose fat or maintain), age, height, bodyweight and how active I am. Estimate calories with the Mifflin-St Jeor equation times an activity factor, then add about 250 kcal to build muscle or take off about 400 to lose fat. Suggest protein at about 1.6-2.2 g per kg of bodyweight. Round the numbers and show me the working.
-8. (diet) A daily water goal in ml. To suggest one, about 30-35 ml per kg of bodyweight.
+8. (diet) Water: a daily goal in ml, the size of the glass or bottle I usually drink from (250 ml if I'm not sure), and whether I want a higher goal on training days and a lower one on rest days. To suggest a daily goal, about 30-35 ml per kg of bodyweight. The app counts glasses, so give the "waterTracker" goals in glasses, with barMax a little above the highest one.
 9. (diet) What I eat on a normal day, meal by meal. For each regular food: a short label, its meal, and kcal and protein (g) per serving. Estimate the numbers for me and let me correct them. If I want a limit on how much of a food I have at once, add maxPerSitting.
 10. (diet) Which meals I'd rather type in each day instead of ticking from a list.
 11. (diet) Supplements I take, and which of them are optional.
 
 Then reply with the whole config in one \`\`\`json code block. Follow this format exactly:
-- Use only the keys in the example below. Leave out any section I skipped; for workouts only, leave out "targets" and "dietChecklist".
+- Use only the keys in the example below. Leave out any section I skipped; for workouts only, leave out "targets", "waterTracker" and "dietChecklist".
 - Numbers are plain numbers: no units, no quotes. Dates are "YYYY-MM-DD".
 - "gender" is "male" or "female". "trackDiet" is true or false.
 - "meal" is one of: ${MEALS.join(', ')}.

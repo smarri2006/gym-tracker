@@ -7,6 +7,7 @@ import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge'
 import { advance, currentDayType, skipDay as skipCycleDay } from './logic/cycle';
 import { today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
+import { waterDay, type WaterDay } from './logic/water';
 import { newEntry, resizeUnstarted } from './logic/sets';
 import { defaultSide, sideGroup, sidesMode } from './logic/sides';
 import { cleanSplit, defaultSplit, editRotation, newDayId, presetSplit, splitDays, type Preset, type RotationEdit } from './logic/splits';
@@ -70,6 +71,8 @@ export async function init(): Promise<void> {
   const stored = await DB.kvGet<Settings>('settings');
   const defaults = defaultSettings(seed.defaultTargets.ranges, seed.defaultTargets.optionalRegions);
   state.settings = stored ? { ...defaults, ...stored, ranges: { ...defaults.ranges, ...stored.ranges } } : defaults;
+  // settings from before the water tracker showed the counter whenever a goal was set: keep it on for them
+  if (stored && !stored.water && stored.targets.waterGoalMl) state.settings.showWater = true;
   state.cycle = (await DB.kvGet<CycleState>('cycle')) ?? { index: 0 };
   state.split = cleanSplit(await DB.kvGet('split'), new Set(state.templates.keys())) ?? defaultSplit(seed);
   state.lastBackupAt = (await DB.kvGet<string>('lastBackupAt')) ?? null;
@@ -327,6 +330,14 @@ export function progressContext(): ProgressContext {
 
 // ---------- diet / bodyweight ----------
 export function dietDay(date: string): DietDay { return state.diet.get(date) ?? emptyDietDay(date); }
+/** The kind of day a date is for water goals: what was trained, or for today what the split has planned. */
+export function waterDayOn(date: string): WaterDay {
+  const s = state.sessions.get(date);
+  if (s && (s.completed || hasLoggedWork(s))) return waterDay(s.dayType, s.entries.map(e => e.exerciseId), state.exercises);
+  if (date !== state.today) return waterDay(null, [], state.exercises);
+  const planned = todayDayType();
+  return waterDay(planned, state.templates.get(planned)?.main ?? [], state.exercises);
+}
 export async function saveDietDay(d: DietDay) {
   state.diet.set(d.date, d);
   await DB.put('diet', structuredClone(d));

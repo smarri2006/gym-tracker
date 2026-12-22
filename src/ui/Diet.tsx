@@ -5,6 +5,7 @@ import { dietTotals, overSittings, streak, mealLabel } from '../logic/diet';
 import { addDays, fmtDate, parseISODate } from '../logic/dates';
 import { fmtNum } from '../logic/validate';
 import { NumField } from './common';
+import { WaterCard } from './Water';
 import { Icon, Ring } from './icons';
 
 export function DietView(props: { goSettings: () => void }) {
@@ -58,6 +59,8 @@ export function DietView(props: { goSettings: () => void }) {
         <span class="over">{checkedCount} of {items.length} items</span>
         <span class="row gap" style={{ gap: '6px' }}><Icon name="sparkle" size={16} class="accent" /><span class="dim">{s > 0 ? `${s}-day streak on target` : "Hit both targets to start a streak"}</span></span>
       </div>
+
+      {st.settings.showWater && <WaterCard date={viewing} ml={day.waterMl} onChange={ml => update(d => { d.waterMl = ml; })} />}
 
       {warnings.map((w, i) => (
         <div class="notice warn" key={i}>
@@ -119,20 +122,6 @@ export function DietView(props: { goSettings: () => void }) {
                 {sp.optional && <span class="over small">optional</span>}
               </label>
             ))}
-          </div>
-        </section>
-      )}
-
-      {(st.settings.showWater || targets.waterGoalMl) && (
-        <section class="section">
-          <span class="label">Water</span>
-          <div class="panel row between">
-            <button class="icon-btn filled" onClick={() => update(d => { d.waterMl = Math.max(0, d.waterMl - 250); })} aria-label="Remove 250 ml"><span style={{ fontSize: '1.3rem' }}>−</span></button>
-            <div class="center">
-              <div class="serif" style={{ fontSize: '1.8rem' }}><Icon name="water" size={20} class="accent" /> {day.waterMl} <span class="muted small">ml</span></div>
-              {targets.waterGoalMl ? <div class="muted tiny">of {targets.waterGoalMl} ml · 250 ml per tap</div> : <div class="muted tiny">250 ml per tap</div>}
-            </div>
-            <button class="icon-btn filled accent" onClick={() => update(d => { d.waterMl += 250; })} aria-label="Add 250 ml"><Icon name="plus" size={20} /></button>
           </div>
         </section>
       )}

@@ -359,3 +359,10 @@ textarea.prompt-text { font-size: 0.8rem; font-family: ui-monospace, SFMono-Regu
 .form-anim .fa-floor { fill: #17140f; stroke: none; }
 .fa-paused { position: absolute; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 2px; font-size: 0.75rem; color: var(--muted); }
 .setup-card.alt { background: linear-gradient(135deg, #15110c, #0e0e0e 70%); }
+
+/* ---------- water ---------- */
+.water { display: flex; flex-direction: column; gap: 14px; }
+.water-bar { position: relative; display: flex; height: 12px; margin: 4px 0; }
+.water-bar .seg-glass { flex: 1; margin: 0 1.5px; background: var(--s3); border-radius: 3px; overflow: hidden; }
+.water-bar .seg-glass > span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+.water-bar .water-goal { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 1.5px var(--s1); }

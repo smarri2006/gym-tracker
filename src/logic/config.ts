@@ -1,6 +1,7 @@
 import type { BodyweightEntry, DietItem, ProfileRule, Settings, Supplement } from '../types';
 import { isISODate } from './dates';
 import { cleanNumber } from './validate';
+import { DEFAULT_WATER, parseWater } from './water';
 
 export function defaultSettings(ranges: Record<string, [number, number]>, optional: string[]): Settings {
   return {
@@ -23,6 +24,7 @@ export function defaultSettings(ranges: Record<string, [number, number]>, option
     ranges: structuredClone(ranges),
     optionalRegions: [...optional],
     showWater: false,
+    water: structuredClone(DEFAULT_WATER),
     trackDiet: true,
     configImported: false
   };
@@ -35,8 +37,8 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 
 export interface ConfigResult { settings: Settings; bodyweight: BodyweightEntry[]; warnings: string[] }
 
-/** Top-level config keys applyConfig reads. Anything else is reported, so a typo is not silently dropped. */
-export const CONFIG_KEYS = ['_readme', 'gender', 'trackDiet', 'targets', 'safetyCues', 'gymProfiles', 'importRules', 'dietChecklist', 'bodyweight'];
+/** Top-level config keys applyConfig reads. Anything else is reported, so a typo is not silently dropped; keys starting with "_" are notes. */
+export const CONFIG_KEYS = ['gender', 'trackDiet', 'targets', 'safetyCues', 'gymProfiles', 'importRules', 'waterTracker', 'dietChecklist', 'bodyweight'];
 
 /** Reads a gender answer ("female", "Woman", "F", ...); undefined when it is neither. */
 export function parseGender(v: unknown): Settings['gender'] | undefined {
@@ -52,7 +54,7 @@ export function applyConfig(current: Settings, raw: unknown): ConfigResult {
   if (!c) throw new Error('Config must be a JSON object.');
   const s: Settings = structuredClone(current);
   const warnings: string[] = [];
-  for (const k of Object.keys(c)) if (!CONFIG_KEYS.includes(k)) warnings.push(`Ignored unknown field "${k}".`);
+  for (const k of Object.keys(c)) if (!CONFIG_KEYS.includes(k) && !k.startsWith('_')) warnings.push(`Ignored unknown field "${k}".`);
 
   if (c.gender !== undefined) {
     const g = parseGender(c.gender);
@@ -72,6 +74,16 @@ export function applyConfig(current: Settings, raw: unknown): ConfigResult {
       waterGoalMl: cleanNumber(t.waterGoalMl, 'count')
     };
     if (s.targets.waterGoalMl) s.showWater = true;
+  }
+
+  const wt = obj(c.waterTracker);
+  if (wt) {
+    const r = parseWater(wt, s.water);
+    s.water = r.water;
+    s.showWater = true;
+    // the same goal as targets.waterGoalMl, which wins when the file has both
+    if (r.dailyGoalMl !== null && !(t && s.targets.waterGoalMl)) s.targets.waterGoalMl = r.dailyGoalMl;
+    warnings.push(...r.warnings);
   }
 
   const sc = obj(c.safetyCues);

@@ -125,6 +125,17 @@ export interface SafetyCues {
 /** The user's own settings for one exercise, kept apart from the bank so seed updates never touch them. */
 export interface ExercisePrefs { note?: string; restSeconds?: number; sides?: SidesMode }
 
+export interface WaterTracker {
+  /** Size of one glass. */
+  glassMl: number;
+  /** Glasses the bar shows. */
+  barMax: number;
+  /** Glasses per tap. */
+  step: number;
+  /** Goals in glasses by kind of day. Null falls back to `default`, then to targets.waterGoalMl. */
+  goalGlasses: { rest: number | null; default: number | null; training: number | null };
+}
+
 export interface Settings {
   targets: { calories: number | null; proteinG: number | null; waterGoalMl: number | null };
   safetyCues: SafetyCues;
@@ -148,6 +159,7 @@ export interface Settings {
   ranges: Record<string, [number, number]>;
   optionalRegions: string[];
   showWater: boolean;
+  water: WaterTracker;
   /** Off for people who only track workouts: hides the Diet tab and diet targets. */
   trackDiet: boolean;
   configImported: boolean;

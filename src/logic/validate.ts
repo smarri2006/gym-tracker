@@ -6,7 +6,7 @@
 const NUM = /^\d+(\.\d+)?$/;
 const INT = /^\d+$/;
 
-export type FieldKind = 'weight' | 'reps' | 'rir' | 'minutes' | 'distance' | 'hr' | 'kcal' | 'protein' | 'bodyweight' | 'count';
+export type FieldKind = 'weight' | 'reps' | 'rir' | 'minutes' | 'distance' | 'hr' | 'kcal' | 'protein' | 'bodyweight' | 'count' | 'glassMl' | 'glasses';
 
 const RULES: Record<FieldKind, { int: boolean; min: number; max: number }> = {
   weight: { int: false, min: 0, max: 2000 },
@@ -18,7 +18,9 @@ const RULES: Record<FieldKind, { int: boolean; min: number; max: number }> = {
   kcal: { int: false, min: 0, max: 10000 },
   protein: { int: false, min: 0, max: 1000 },
   bodyweight: { int: false, min: 20, max: 1000 },
-  count: { int: false, min: 0, max: 10000 }
+  count: { int: false, min: 0, max: 10000 },
+  glassMl: { int: false, min: 50, max: 3000 },
+  glasses: { int: false, min: 0.25, max: 40 }
 };
 
 /** Returns null for an empty field, NaN for an invalid one, or the number. */

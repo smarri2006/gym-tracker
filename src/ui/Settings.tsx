@@ -10,6 +10,14 @@ import { openXlsxImport } from './ImportXlsx';
 import { fmtDate } from '../logic/dates';
 import { canKeepAwake } from './wake';
 import { SETUP_PROMPT, extractConfigJson } from '../logic/setupPrompt';
+import { waterGoal, type WaterDay } from '../logic/water';
+import { fmtNum } from '../logic/validate';
+
+const WATER_GOALS: [WaterDay, string, string][] = [
+  ['training', 'Goal on training days', 'Glasses. Blank uses the goal for other days.'],
+  ['rest', 'Goal on rest days', 'Glasses. Blank uses the goal for other days.'],
+  ['default', 'Goal on other days', 'Glasses, for cardio-only days. Blank uses the ml goal.']
+];
 
 export function SettingsView() {
   const st = useStore();
@@ -18,6 +26,7 @@ export function SettingsView() {
   const [showRanges, setShowRanges] = useState(false);
   const cues = (patch: Partial<SafetyCues>) => saveSettings({ safetyCues: { ...s.safetyCues, ...patch } });
   const targets = (patch: Partial<Settings['targets']>) => saveSettings({ targets: { ...s.targets, ...patch } });
+  const water = (patch: Partial<Settings['water']>) => saveSettings({ water: { ...s.water, ...patch } });
 
   const importCfg = async () => {
     const f = await pickFile('.json,application/json'); if (!f) return;
@@ -136,8 +145,19 @@ export function SettingsView() {
             <>
               <Setting label="Calories" sub="kcal per day"><NumField kind="kcal" class="short" value={s.targets.calories} onChange={n => targets({ calories: n })} /></Setting>
               <Setting label="Protein" sub="grams per day"><NumField kind="protein" class="short" value={s.targets.proteinG} onChange={n => targets({ proteinG: n })} /></Setting>
-              <Setting label="Water goal" sub="ml per day"><NumField kind="count" class="short" value={s.targets.waterGoalMl} onChange={n => targets({ waterGoalMl: n })} /></Setting>
-              <Toggle label="Show water counter" checked={s.showWater} onChange={v => saveSettings({ showWater: v })} />
+              <Toggle label="Water tracker" sub="Counts glasses in the Diet tab" checked={s.showWater} onChange={v => saveSettings({ showWater: v })} />
+              {s.showWater && (
+                <>
+                  <Setting label="Glass size" sub="ml"><NumField kind="glassMl" class="short" value={s.water.glassMl} onChange={n => n && water({ glassMl: n })} /></Setting>
+                  <Setting label="Water goal" sub="ml per day, used where the goals below are blank"><NumField kind="count" class="short" value={s.targets.waterGoalMl} onChange={n => targets({ waterGoalMl: n })} /></Setting>
+                  {WATER_GOALS.map(([k, label, sub]) => (
+                    <Setting key={k} label={label} sub={sub}>
+                      <NumField kind="glasses" class="short" value={s.water.goalGlasses[k]} placeholder={fmtNum(waterGoal(s.water, k, s.targets.waterGoalMl))}
+                        onChange={n => water({ goalGlasses: { ...s.water.goalGlasses, [k]: n } })} />
+                    </Setting>
+                  ))}
+                </>
+              )}
             </>
           )}
           <Setting label="Weekly gain alert" sub={`${s.bodyweightUnit} per week`}><NumField kind="count" class="short" value={s.weeklyGainThreshold} onChange={n => saveSettings({ weeklyGainThreshold: n })} /></Setting>

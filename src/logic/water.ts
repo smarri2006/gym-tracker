@@ -7,7 +7,7 @@ import { REST } from './splits';
 export type WaterDay = keyof WaterTracker['goalGlasses'];
 
 const ML_PER_OZ = 29.5735;
-export const DEFAULT_WATER: WaterTracker = { glassMl: 250, barMax: 12, step: 1, goalGlasses: { rest: null, default: null, training: null } };
+export const DEFAULT_WATER: WaterTracker = { glassMl: 300, barMax: 12, step: 1, goalGlasses: { rest: null, default: null, training: null } };
 
 export const toOz = (ml: number) => Math.round(ml / ML_PER_OZ);
 export const toGlasses = (ml: number, w: WaterTracker) => Math.round((ml / w.glassMl) * 10) / 10;
@@ -34,6 +34,11 @@ export function waterGoal(w: WaterTracker, day: WaterDay, goalMl: number | null)
 export function barGlasses(w: WaterTracker, goal: number | null): number {
   return Math.max(w.barMax, Math.ceil(goal ?? 0));
 }
+
+/** How full the i-th glass (from 0) is after `n` glasses, 0 to 1. */
+export const glassFill = (n: number, i: number) => Math.min(1, Math.max(0, n - i));
+/** Which glass (from 0) meets the goal when it is full. */
+export const goalGlass = (goal: number | null) => (goal === null ? null : Math.ceil(goal) - 1);
 
 /** Read a config's "waterTracker" onto the current one. Bad values keep the current setting, with a warning. */
 export function parseWater(raw: Record<string, unknown>, current: WaterTracker): { water: WaterTracker; dailyGoalMl: number | null; warnings: string[] } {

@@ -148,7 +148,7 @@ export function SettingsView() {
               <Toggle label="Water tracker" sub="Counts glasses in the Diet tab" checked={s.showWater} onChange={v => saveSettings({ showWater: v })} />
               {s.showWater && (
                 <>
-                  <Setting label="Glass size" sub="ml"><NumField kind="glassMl" class="short" value={s.water.glassMl} onChange={n => n && water({ glassMl: n })} /></Setting>
+                  <div id="water-settings"><Setting label="Standard glass size" sub="ml, added with each tap"><NumField kind="glassMl" class="short" value={s.water.glassMl} onChange={n => n && water({ glassMl: n })} /></Setting></div>
                   <Setting label="Water goal" sub="ml per day, used where the goals below are blank"><NumField kind="count" class="short" value={s.targets.waterGoalMl} onChange={n => targets({ waterGoalMl: n })} /></Setting>
                   {WATER_GOALS.map(([k, label, sub]) => (
                     <Setting key={k} label={label} sub={sub}>

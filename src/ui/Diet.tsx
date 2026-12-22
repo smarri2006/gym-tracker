@@ -60,7 +60,7 @@ export function DietView(props: { goSettings: () => void }) {
         <span class="row gap" style={{ gap: '6px' }}><Icon name="sparkle" size={16} class="accent" /><span class="dim">{s > 0 ? `${s}-day streak on target` : "Hit both targets to start a streak"}</span></span>
       </div>
 
-      {st.settings.showWater && <WaterCard date={viewing} ml={day.waterMl} onChange={ml => update(d => { d.waterMl = ml; })} />}
+      {st.settings.showWater && <WaterCard date={viewing} ml={day.waterMl} onChange={ml => update(d => { d.waterMl = ml; })} goSettings={props.goSettings} />}
 
       {warnings.map((w, i) => (
         <div class="notice warn" key={i}>

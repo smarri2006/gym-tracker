@@ -55,8 +55,8 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
   weight-bump hint when every set hits the cap.
 - **Diet**: checklist grouped by meal, running calories/protein, free entries, supplements,
   per-sitting caps, day history and a streak.
-- **Water**: counts glasses in the Diet tab with − and + buttons, on a bar with a marker at the day's
-  goal. Rest, training and other (cardio-only) days can have their own goal. Set the glass size and
+- **Water**: a row of glasses in the Diet tab that fill up with − and + (one standard glass, 300 ml by
+  default, per tap), with the day's goal marked. Rest, training and other (cardio-only) days can have their own goal. Set the glass size and
   goals in Settings, or with `waterTracker` in the config (see `data/sample-config.json`).
 - **Bodyweight**: log, 7-day average, trend line, weekly-gain alert.
 - **Progress**: top-set weight and volume per exercise, per-profile filter, muscle volume per cycle.

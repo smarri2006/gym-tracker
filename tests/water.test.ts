@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WATER, barGlasses, parseWater, tapWater, toGlasses, toOz, waterDay, waterGoal } from '../src/logic/water';
+import { DEFAULT_WATER, barGlasses, glassFill, goalGlass, parseWater, tapWater, toGlasses, toOz, waterDay, waterGoal } from '../src/logic/water';
 import { applyConfig, defaultSettings } from '../src/logic/config';
 import sample from '../data/sample-config.json';
 import type { WaterTracker } from '../src/types';
@@ -32,8 +32,15 @@ describe('water counter', () => {
   it("uses the day's goal, then the default one, then the ml goal", () => {
     expect([waterGoal(w, 'rest', null), waterGoal(w, 'default', null), waterGoal(w, 'training', null)]).toEqual([4, 5, 6]);
     expect(waterGoal({ ...w, goalGlasses: { rest: null, default: 5, training: null } }, 'training', 9999)).toBe(5);
-    expect(waterGoal(DEFAULT_WATER, 'training', 2100)).toBe(8);
+    expect(waterGoal(DEFAULT_WATER, 'training', 2100)).toBe(7);
     expect(waterGoal(DEFAULT_WATER, 'rest', null)).toBeNull();
+  });
+  it('adds 300 ml a tap by default', () => {
+    expect([1, 2, 3].reduce(ml => tapWater(ml, 1, DEFAULT_WATER), 0)).toBe(900);
+  });
+  it('fills glasses in order and marks the one that meets the goal', () => {
+    expect([0, 1, 2, 3].map(i => glassFill(2.5, i))).toEqual([1, 1, 0.5, 0]);
+    expect([goalGlass(6), goalGlass(5.5), goalGlass(null)]).toEqual([5, 5, null]);
   });
   it('makes the bar long enough for the goal', () => {
     expect(barGlasses(w, 6)).toBe(7);

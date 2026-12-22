@@ -31,7 +31,8 @@
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
 }
-* { box-sizing: border-box; }
+/* manipulation: scrolling and pinch zoom work, double-tap zoom doesn't (quick taps on + were zooming the page) */
+* { box-sizing: border-box; touch-action: manipulation; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
 main { padding: calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 150px); max-width: 620px; margin: 0 auto; }
@@ -90,7 +91,7 @@ h3 { font-size: 1.15rem; margin: 0; }
 /* ---------- buttons ---------- */
 .btn {
   min-height: 48px; padding: 12px 18px; border-radius: 999px; border: 0; background: var(--s2); color: var(--text);
-  font-weight: 600; font-size: 0.98rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation;
+  font-weight: 600; font-size: 0.98rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
 }
 .btn:active { background: var(--s3); }
 .btn.primary { background: var(--accent); color: var(--on-accent); }
@@ -243,7 +244,7 @@ textarea.prompt-text { font-size: 0.8rem; font-family: ui-monospace, SFMono-Regu
 .search .text { padding-left: 38px; }
 
 /* ---------- muscle map ---------- */
-.muscle-map { width: 100%; max-width: 440px; align-self: center; display: block; touch-action: manipulation; }
+.muscle-map { width: 100%; max-width: 440px; align-self: center; display: block; }
 .muscle-map.small { width: 64px; }
 .mm-body { fill: var(--body); }
 .mm-deco { fill: var(--muscle-deco); stroke: #000; stroke-width: 0.5; stroke-opacity: 0.35; }

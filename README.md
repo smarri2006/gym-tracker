@@ -42,6 +42,7 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
   records and charts never mix the two.
 - **Notes and records**: a lasting note per exercise plus one for the day; a badge when a set beats your
   best weight, or your most reps at a weight, for the same gym, variant and side.
+- **Gym profiles**: rename one with the pencil in Settings. Past workouts move to the new name with it.
 - **Edit past workouts**: Progress → Sessions → pick one → Edit workout.
 - **Swap / bank / quick add**: swap opens the bank pre-filtered to the same muscle, just today or
   permanent. Custom exercises map muscles by tapping the body map (tap once = primary 1.0,

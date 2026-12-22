@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { useStore, saveSettings, setDefaultSets, importConfig, exportBackup, restoreBackup, regions, seed, setCycleIndex } from '../store';
+import { useStore, saveSettings, renameGym, setDefaultSets, importConfig, exportBackup, restoreBackup, regions, seed, setCycleIndex } from '../store';
 import { openSplitEditor } from './SplitEditor';
 import { HistoryCard } from './HistoryImport';
 import type { SafetyCues, Settings } from '../types';
@@ -8,6 +8,7 @@ import { Icon, type IconName } from './icons';
 import { openBank, openQuickAdd } from './Bank';
 import { openXlsxImport } from './ImportXlsx';
 import { fmtDate } from '../logic/dates';
+import { GYM_NAME_MAX, cleanGymName, renameIssue } from '../logic/gyms';
 import { canKeepAwake } from './wake';
 import { SETUP_PROMPT, extractConfigJson } from '../logic/setupPrompt';
 import { waterGoal, type WaterDay } from '../logic/water';
@@ -18,6 +19,39 @@ const WATER_GOALS: [WaterDay, string, string][] = [
   ['rest', 'Goal on rest days', 'Glasses. Blank uses the goal for other days.'],
   ['default', 'Goal on other days', 'Glasses, for cardio-only days. Blank uses the ml goal.']
 ];
+
+function openRenameGym(from: string) {
+  const id = pushSheet('Rename gym', () => <RenameGym from={from} onDone={() => closeSheet(id)} />);
+}
+
+function RenameGym(props: { from: string; onDone: () => void }) {
+  const st = useStore();
+  const [text, setText] = useState(props.from);
+  const [busy, setBusy] = useState(false);
+  const to = cleanGymName(text);
+  const issue = renameIssue(props.from, to, st.settings.gymProfiles, [...st.sessions.values()]);
+  const save = async (e: Event) => {
+    e.preventDefault();
+    if (busy || issue === 'empty' || issue === 'taken') return;
+    if (to === props.from) { props.onDone(); return; }
+    if (issue === 'logged' && !confirmDialog(`Past workouts are already logged at "${to}". Combine them with "${props.from}"? This can't be undone.`)) return;
+    setBusy(true);
+    try {
+      const n = await renameGym(props.from, to);
+      toast(`Renamed to ${to}${n ? `, ${n} workout${n === 1 ? '' : 's'} updated` : ''}`);
+      props.onDone();
+    } catch (err) { setBusy(false); alert(`Could not rename: ${(err as Error).message}`); }
+  };
+  return (
+    <form class="stack" onSubmit={save}>
+      <label class="field">Name<input class="text" value={text} maxLength={GYM_NAME_MAX} autoComplete="off" onInput={e => setText((e.target as HTMLInputElement).value)} /></label>
+      <p class="dim small" style={{ margin: 0 }} role="status">
+        {issue === 'taken' ? 'You already have a gym with that name.' : 'Workouts you logged there keep their history under the new name.'}
+      </p>
+      <button class="btn primary block" type="submit" disabled={busy || issue === 'empty' || issue === 'taken'}>Save</button>
+    </form>
+  );
+}
 
 export function SettingsView() {
   const st = useStore();
@@ -103,6 +137,7 @@ export function SettingsView() {
                 <span class={`tick ${s.activeProfile === p ? 'on' : ''}`} style={{ width: '24px', height: '24px' }}>{s.activeProfile === p && <Icon name="check" size={14} stroke={2.6} />}</span>
                 <span class="item-title" style={{ fontSize: '1.1rem' }}>{p}</span>
               </button>
+              <button class="icon-btn" aria-label={`Rename ${p}`} onClick={() => openRenameGym(p)}><Icon name="edit" size={18} class="muted" /></button>
               {s.gymProfiles.length > 1 && (
                 <button class="icon-btn" aria-label={`Remove ${p}`} onClick={() => {
                   if (!confirmDialog(`Remove profile "${p}"? Sessions keep their label.`)) return;

@@ -462,11 +462,8 @@ export const MOTIONS = {
     pose: p => ({ hip: O, pitch: 0, shrug: lerp(0, 15, p), ...STAND, armR: bones(dir(0.02, -1, 0.1)) }),
     props: (k, b) => { dumbbells(b, k, [1, 0, 0]); bodyFloor(b, k); }
   },
-  shrug_barbell: {
-    cam: { yaw: 58, pitch: 6 }, period: 2.4,
-    pose: p => ({ hip: O, pitch: 0, shrug: lerp(0, 15, p), ...STAND, armR: bones(dir(0.2, -1, 0.1)) }),
-    props: (k, b) => { barbell(b, k); bodyFloor(b, k); }
-  },
+  shrug_barbell: barShrug((k, b) => barbell(b, k)),
+  shrug_ez_bar: barShrug((k, b) => ezbar(b, k), bones(dir(0.2, -1, 0.03), dir(0.2, -1, -0.26))), // hands inside the plates
   shrug_machine: {
     cam: { yaw: 58, pitch: 8 }, period: 2.4,
     pose: p => ({ hip: O, pitch: 0, shrug: lerp(0, 15, p), ...STAND, armR: bones(dir(0.02, -1, 0.14)) }),
@@ -822,6 +819,14 @@ function skullCrusher(load: (k: Skeleton, b: Builder) => void): Motion {
   };
 }
 
+function barShrug(load: (k: Skeleton, b: Builder) => void, arms: Limb = bones(dir(0.2, -1, 0.1))): Motion {
+  return {
+    cam: { yaw: 58, pitch: 6 }, period: 2.4,
+    pose: p => ({ hip: O, pitch: 0, shrug: lerp(0, 15, p), ...STAND, armR: arms }),
+    props: (k, b) => { load(k, b); bodyFloor(b, k); }
+  };
+}
+
 function wristCurl(load: (k: Skeleton, b: Builder) => void): Motion {
   return {
     cam: { yaw: 26, pitch: 14 }, period: 2.2,
@@ -909,7 +914,7 @@ const BY_ID: Record<string, MotionId> = {
   lat_pulldown_machine: 'lat_pulldown_machine', seated_row_cable: 'cable_row', chest_supported_row_dumbbell: 'chest_supported_row_db',
   pull_up: 'pull_up', back_extension_machine: 'back_extension_machine',
   lateral_raise_machine: 'lateral_raise_machine', rear_delt_fly_dumbbell: 'rear_delt_fly_db', rear_delt_fly_cable: 'rear_delt_fly_cable',
-  front_raise_cable: 'front_raise_cable', shrug_barbell: 'shrug_barbell', shrug_machine: 'shrug_machine',
+  front_raise_cable: 'front_raise_cable', shrug_barbell: 'shrug_barbell', shrug_ez_bar: 'shrug_ez_bar', shrug_machine: 'shrug_machine',
   preacher_curl_ez_bar: 'preacher_curl_bar', preacher_curl_machine: 'preacher_curl_machine', hammer_curl_cable: 'hammer_curl_cable', dumbbell_curl: 'db_curl',
   overhead_triceps_extension_dumbbell: 'overhead_extension_db', skull_crusher_dumbbell: 'skull_crusher_db', dip: 'dip',
   wrist_curl_barbell: 'wrist_curl_bar', wrist_curl_cable: 'wrist_curl_cable',

@@ -35,6 +35,7 @@ describe('exercise bank', () => {
     expect(resolveName('Dumbbell Lateral Raise', all).id).toBe('lateral_raise');
     expect(resolveName('Barbell Hip Thrust', all).id).toBe('hip_thrust_barbell');
     expect(resolveName('EZ-Bar Preacher Curl', all).id).toBe('preacher_curl_ez_bar');
+    expect(resolveName('EZ Bar Shrugs', all).id).toBe('shrug_ez_bar');
     expect(resolveName('Pull Ups', all).id).toBe('pull_up');
   });
   it('adds versions to an existing bank and keeps edits, favorites and custom exercises', () => {

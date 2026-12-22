@@ -79,7 +79,7 @@ export function MapView() {
           <div class="list">
             {alerts.map(a => (
               <div class="item" key={a.regionId}>
-                <button class="item-main link-reset" onClick={() => setSel(a.regionId)}>
+                <button class="item-main link-reset" onClick={() => (a.suggestion ? openExerciseDetail(a.suggestion.id) : setSel(a.regionId))}>
                   <span class="over small">{a.regionName.replace(/\s*\(.*\)$/, '')} · {fmtNum(a.score)} of {a.min} sets</span>
                   <span class="item-title">{a.suggestion ? <>Try {a.suggestion.name}</> : 'No suggestion'}</span>
                 </button>

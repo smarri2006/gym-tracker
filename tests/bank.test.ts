@@ -10,7 +10,8 @@ const OLD_NAMES: Record<string, string> = {
   Shrug: 'shrug', 'Lat Pulldown': 'lat_pulldown', 'Seated Row': 'seated_row', 'Chest-Supported Row': 'chest_supported_row',
   'Dumbbell Preacher Curl': 'preacher_curl', 'Hammer Curl': 'hammer_curl', 'Overhead Triceps Extension': 'overhead_triceps_extension',
   'Skull Crusher': 'skull_crusher', 'Wrist Curl': 'wrist_curl', 'Romanian Deadlift': 'romanian_deadlift', 'Hip Thrust': 'hip_thrust',
-  'Hip Abduction': 'hip_abduction', 'Standing Calf Raise': 'standing_calf_raise', 'Cable Glute Kickback': 'cable_glute_kickback'
+  'Hip Abduction': 'hip_abduction', 'Standing Calf Raise': 'standing_calf_raise', 'Cable Glute Kickback': 'cable_glute_kickback',
+  'Reverse Curl': 'reverse_curl', 'Reverse Wrist Curl': 'reverse_wrist_curl'
 };
 
 describe('exercise bank', () => {
@@ -36,6 +37,7 @@ describe('exercise bank', () => {
     expect(resolveName('Barbell Hip Thrust', all).id).toBe('hip_thrust_barbell');
     expect(resolveName('EZ-Bar Preacher Curl', all).id).toBe('preacher_curl_ez_bar');
     expect(resolveName('EZ Bar Shrugs', all).id).toBe('shrug_ez_bar');
+    expect(resolveName('EZ-Bar Upright Rows', all).id).toBe('upright_row_ez_bar');
     expect(resolveName('Pull Ups', all).id).toBe('pull_up');
   });
   it('adds versions to an existing bank and keeps edits, favorites and custom exercises', () => {

@@ -5,7 +5,7 @@
  */
 import type { Exercise } from '../types';
 import {
-  type Figure, add, Builder, clamp, dir, lerp, mix, mul, norm, sag, side, solve, sstep, sub,
+  type Figure, add, Builder, clamp, cross, dir, lerp, mix, mul, norm, sag, side, solve, sstep, sub,
   type Arm, type Camera, type Limb, type Pose, type Skeleton, type V3
 } from './rig';
 
@@ -79,7 +79,16 @@ function barbell(b: Builder, k: Skeleton, half = 112, plate = 30) {
   b.capsule(add(c, mul(ax, -half)), add(c, mul(ax, half)), 3.2, 3.2, 'metal', { bias: -1 });
   for (const s of [-1, 1]) for (const o of [half - 22, half - 30]) b.disc(add(c, mul(ax, s * o)), ax, plate, 'metal', { bias: s * 30 });
 }
-const ezbar = (b: Builder, k: Skeleton) => barbell(b, k, 74, 17);
+/** The bends of an EZ bar: [distance from the middle, offset]. */
+const EZ: [number, number][] = [[-76, 0], [-47, 0], [-37, 8], [-13, -4], [13, -4], [37, 8], [47, 0], [76, 0]];
+function ezbar(b: Builder, k: Skeleton) {
+  const c = between(k), ax = norm(sub(grip(k.arms[0]), grip(k.arms[1]))), a = k.arms[0], palm = norm(cross(ax, norm(sub(a.w, a.e))));
+  const pts = EZ.map(([s, o]) => add(add(c, mul(ax, s)), mul(palm, o)));
+  for (let i = 1; i < pts.length; i++) b.capsule(pts[i - 1], pts[i], 3.2, 3.2, 'metal', { bias: -1 });
+  for (const s of [-1, 1]) for (const o of [54, 62]) b.disc(add(c, mul(ax, s * o)), ax, 18, 'metal', { bias: s * 30 });
+}
+/** Forearms angled in, so both hands hold the bar inside its plates. */
+const EZ_IN = -0.24;
 /** Rope attachment: both hands to one point, then up or down the cable. */
 function rope(b: Builder, k: Skeleton, c: V3, pulley: V3) {
   for (const a of k.arms) b.line(grip(a), c, 'cable', 3);
@@ -133,9 +142,9 @@ const plank = (beta: number) => {
 };
 const PUSH_TOP = plank(15.5);
 
-const standCurl = (props: (k: Skeleton, b: Builder) => void, upper: V3 = dir(0.05, -1, 0.12), a0 = 8, a1 = 142): Motion => ({
+const standCurl = (props: (k: Skeleton, b: Builder) => void, upper: V3 = dir(0.05, -1, 0.12), out = 0.1): Motion => ({
   cam: Q, period: 2.8,
-  pose: p => ({ hip: O, pitch: 2, ...STAND, armR: bones(upper, sag(lerp(a0, a1, p), 0.1)) }),
+  pose: p => ({ hip: O, pitch: 2, ...STAND, armR: bones(upper, sag(lerp(8, 142, p), out)) }),
   props: (k, b) => { props(k, b); bodyFloor(b, k); }
 });
 
@@ -179,6 +188,11 @@ export const MOTIONS = {
     cam: Q, period: 3,
     pose: lying(p => mix([-102, 34, 64], [-114, 108, 64], p)),
     props: (k, b) => { flatBench(k, b); barbell(b, k); }
+  },
+  close_grip_bench: {
+    cam: Q, period: 3,
+    pose: lying(p => mix([-84, 30, 30], [-110, 108, 30], p), [0.8, -1, 0.15]),
+    props: (k, b) => { flatBench(k, b); ezbar(b, k); }
   },
   db_bench_press: {
     cam: Q, period: 3,
@@ -282,13 +296,13 @@ export const MOTIONS = {
   },
   chest_supported_row_db: {
     cam: { yaw: 28, pitch: 12 }, period: 2.8,
-    pose: p => { const S = SH(O, 56); return { hip: O, pitch: 56, head: -14, legR: bones(dir(-0.3, -1, 0.12), dir(-0.5, -1, 0.04)), armR: reach(mix(at(S, 4, -106, 46), at(S, -34, -24, 62), p), [-1, 0.5, 0.35]) }; },
-    props: (k, b) => {
-      const u: V3 = [Math.sin(rad(56)), Math.cos(rad(56)), 0], f: V3 = [Math.cos(rad(56)), -Math.sin(rad(56)), 0], fy = lowest(k);
-      const q = (s: number): V3 => add(mul(u, s), mul(f, 34));
-      b.beam(q(4), q(120), 20, 11, 'pad', { layer: 0, bias: -20 }); b.beam(add(q(60), mul(f, 6)), [q(60)[0], fy, 0], 6, 10); floor(b, fy);
-      dumbbells(b, k, [1, 0, 0]);
-    }
+    pose: p => { const S = SH(O, 56); return { ...PRONE, armR: reach(mix(at(S, 4, -106, 46), at(S, -34, -24, 62), p), [-1, 0.5, 0.35]) }; },
+    props: (k, b) => { pronePad(b, lowest(k)); dumbbells(b, k, [1, 0, 0]); }
+  },
+  spider_curl: {
+    cam: { yaw: 28, pitch: 12 }, period: 2.8,
+    pose: p => ({ ...PRONE, armR: bones(dir(0.03, -1, 0), sag(lerp(6, 138, p), EZ_IN)) }),
+    props: (k, b) => { pronePad(b, lowest(k)); ezbar(b, k); }
   },
   cable_row_single: {
     cam: Q, period: 3,
@@ -378,6 +392,16 @@ export const MOTIONS = {
     pose: p => ({ hip: O, pitch: 2, ...STAND, armR: bones(sag(lerp(8, 92, p), 0.15)) }),
     props: (k, b) => { dumbbells(b, k); bodyFloor(b, k); }
   },
+  front_raise_ez: {
+    cam: Q, period: 2.8,
+    pose: p => { const a = lerp(12, 90, p); return { hip: O, pitch: 2, ...STAND, armR: bones(sag(a, 0), sag(a, EZ_IN)) }; },
+    props: (k, b) => { ezbar(b, k); bodyFloor(b, k); }
+  },
+  upright_row: {
+    cam: { yaw: 52, pitch: 6 }, period: 2.8,
+    pose: p => { const S = SH(O, 0); return { hip: O, pitch: 0, ...STAND, armR: reach(mix(at(S, 24, -106, 28), at(S, 26, -18, 26), p), mix([0, 0, 1], [0, 0.9, 1], p)), handR: dir(0.15, -1, 0) }; },
+    props: (k, b) => { ezbar(b, k); bodyFloor(b, k); }
+  },
   front_raise_cable: {
     cam: Q, period: 2.8,
     pose: p => ({ hip: O, pitch: 4, ...STAND, armR: bones(sag(lerp(10, 90, p), 0), sag(lerp(10, 90, p), -0.18)) }),
@@ -387,14 +411,14 @@ export const MOTIONS = {
   hammer_curl: standCurl((k, b) => { for (const a of k.arms) { const f = norm(sub(a.w, a.e)); dumbbell(b, a, [-f[1], f[0], 0]); } }),
   hammer_curl_cable: standCurl((k, b) => rope(b, k, add(between(k), [8, -16, 0]), [120, -196, 0])),
   cable_curl: standCurl((k, b) => { const c = between(k); bar(b, c, 30); cable(b, c, [110, -196, 0]); }),
-  bar_curl: standCurl((k, b) => ezbar(b, k)),
+  bar_curl: standCurl((k, b) => ezbar(b, k), dir(0.05, -1, 0.05), EZ_IN),
   incline_curl: {
     cam: Q, period: 2.8,
     pose: p => ({ hip: O, pitch: -42, ...SEAT, armR: bones(dir(-0.08, -1, 0.12), sag(lerp(4, 135, p), 0.1)) }),
     props: (k, b) => { seat(b, lowest(k)); backrest(b, O, -42, 0.05, 1.12, 32); dumbbells(b, k); }
   },
   preacher_curl: preacher((k, b) => dumbbells(b, k)),
-  preacher_curl_bar: preacher((k, b) => ezbar(b, k)),
+  preacher_curl_bar: preacher((k, b) => ezbar(b, k), EZ_IN),
   preacher_curl_machine: preacher((k, b) => {
     // a handle on a lever that turns about the elbows
     const c = between(k), e = k.arms[0].e, z = Math.abs(e[2]) + 22;
@@ -424,21 +448,17 @@ export const MOTIONS = {
     }),
     props: (k, b) => { const c = between(k); for (const a of k.arms) b.line(grip(a), c, 'cable', 3); cable(b, c, [-200, 30, 0]); bodyFloor(b, k); }
   },
-  overhead_extension_db: {
-    cam: Q, period: 2.8,
-    pose: p => ({ hip: O, pitch: -2, ...SEAT, armR: bones(sag(174, -0.1), sag(lerp(306, 184, p), -0.32)) }),
-    props: (k, b) => {
-      const c = between(k), a = k.arms[0], u = norm(sub(a.w, a.e)), ax = norm([u[0], u[1], 0]);
-      seat(b, lowest(k)); backrest(b, O, -2, -0.05, 0.7);
-      b.capsule(c, add(c, mul(ax, -24)), 3, 3, 'metal'); b.capsule(add(c, mul(ax, 2)), add(c, mul(ax, 11)), 12, 12, 'metal', { bias: 4 }); b.capsule(add(c, mul(ax, -22)), add(c, mul(ax, -31)), 12, 12, 'metal', { bias: 4 });
-    }
-  },
+  overhead_extension_db: seatedOverhead(-0.1, -0.32, (k, b) => {
+    const c = between(k), a = k.arms[0], u = norm(sub(a.w, a.e)), ax = norm([u[0], u[1], 0]);
+    b.capsule(c, add(c, mul(ax, -24)), 3, 3, 'metal'); b.capsule(add(c, mul(ax, 2)), add(c, mul(ax, 11)), 12, 12, 'metal', { bias: 4 }); b.capsule(add(c, mul(ax, -22)), add(c, mul(ax, -31)), 12, 12, 'metal', { bias: 4 });
+  }),
+  overhead_extension_ez: seatedOverhead(0, EZ_IN, (k, b) => ezbar(b, k)),
   dip_press: {
     cam: Q, period: 2.6,
     pose: p => { const S = SH(O, 0); return { hip: O, pitch: 0, ...SEAT, armR: reach(mix(at(S, 14, -50, 56), at(S, 6, -110, 54), p), [-1, 0.4, 0.15]) }; },
     props: (k, b) => { seat(b, lowest(k)); backrest(b, O, 0); for (const a of k.arms) handle(b, a, [1, 0, 0]); }
   },
-  skull_crusher: skullCrusher((k, b) => ezbar(b, k)),
+  skull_crusher: skullCrusher((k, b) => ezbar(b, k), EZ_IN),
   skull_crusher_db: skullCrusher((k, b) => dumbbells(b, k, [1, 0, 0])),
   dip: {
     cam: { yaw: 50, pitch: 4 }, period: 2.8,
@@ -462,11 +482,8 @@ export const MOTIONS = {
     pose: p => ({ hip: O, pitch: 0, shrug: lerp(0, 15, p), ...STAND, armR: bones(dir(0.02, -1, 0.1)) }),
     props: (k, b) => { dumbbells(b, k, [1, 0, 0]); bodyFloor(b, k); }
   },
-  shrug_barbell: {
-    cam: { yaw: 58, pitch: 6 }, period: 2.4,
-    pose: p => ({ hip: O, pitch: 0, shrug: lerp(0, 15, p), ...STAND, armR: bones(dir(0.2, -1, 0.1)) }),
-    props: (k, b) => { barbell(b, k); bodyFloor(b, k); }
-  },
+  shrug_barbell: barShrug((k, b) => barbell(b, k)),
+  shrug_ez_bar: barShrug((k, b) => ezbar(b, k), bones(dir(0.2, -1, 0.03), dir(0.2, -1, EZ_IN))),
   shrug_machine: {
     cam: { yaw: 58, pitch: 8 }, period: 2.4,
     pose: p => ({ hip: O, pitch: 0, shrug: lerp(0, 15, p), ...STAND, armR: bones(dir(0.02, -1, 0.14)) }),
@@ -477,7 +494,8 @@ export const MOTIONS = {
     }
   },
   wrist_curl: wristCurl((k, b) => dumbbells(b, k)),
-  wrist_curl_bar: wristCurl((k, b) => barbell(b, k, 78, 20)),
+  wrist_curl_bar: wristCurl((k, b) => barbell(b, k, 100, 26)),
+  wrist_curl_ez: wristCurl((k, b) => ezbar(b, k)),
   wrist_curl_cable: wristCurl((k, b) => { const c = between(k); bar(b, c, 42); cable(b, c, [236, -78, 0]); }),
   cable_crunch: {
     cam: Q, period: 3,
@@ -780,10 +798,10 @@ function inclinePress(from: V3, to: V3, load: (k: Skeleton, b: Builder) => void)
   };
 }
 
-function preacher(load: (k: Skeleton, b: Builder) => void): Motion {
+function preacher(load: (k: Skeleton, b: Builder) => void, out = 0.06): Motion {
   return {
     cam: Q, period: 2.8,
-    pose: p => ({ hip: O, pitch: 14, ...SEAT, armR: bones(sag(52, 0.08), sag(lerp(64, 168, p), 0.06)) }),
+    pose: p => ({ hip: O, pitch: 14, ...SEAT, armR: bones(sag(52, 0.08), sag(lerp(64, 168, p), out)) }),
     props: (k, b) => {
       const a = k.arms[0], d = norm(sub(a.e, a.s)), dn: V3 = [d[1], -d[0], 0];
       const p0 = add(mix(a.s, a.e, 0.2), mul(dn, 15)), p1 = add(a.e, add(mul(dn, 15), mul(d, 8)));
@@ -811,14 +829,38 @@ function rowMachine(pitch: number, z0: number, z1: number, supported: boolean): 
   };
 }
 
-function skullCrusher(load: (k: Skeleton, b: Builder) => void): Motion {
+function seatedOverhead(upper: number, fore: number, load: (k: Skeleton, b: Builder) => void): Motion {
+  return {
+    cam: Q, period: 2.8,
+    pose: p => ({ hip: O, pitch: -2, ...SEAT, armR: bones(sag(174, upper), sag(lerp(306, 184, p), fore)) }),
+    props: (k, b) => { seat(b, lowest(k)); backrest(b, O, -2, -0.05, 0.7); load(k, b); }
+  };
+}
+
+/** Incline bench under the chest, for a torso lean of 56 degrees. */
+function pronePad(b: Builder, fy: number) {
+  const u: V3 = [Math.sin(rad(56)), Math.cos(rad(56)), 0], f: V3 = [Math.cos(rad(56)), -Math.sin(rad(56)), 0];
+  const q = (s: number): V3 => add(mul(u, s), mul(f, 34));
+  b.beam(q(4), q(120), 20, 11, 'pad', { layer: 0, bias: -20 }); b.beam(add(q(60), mul(f, 6)), [q(60)[0], fy, 0], 6, 10); floor(b, fy);
+}
+const PRONE = { hip: O, pitch: 56, head: -14, legR: bones(dir(-0.3, -1, 0.12), dir(-0.5, -1, 0.04)) };
+
+function skullCrusher(load: (k: Skeleton, b: Builder) => void, out = 0.08): Motion {
   return {
     cam: Q, period: 2.8,
     pose: p => {
       const th = rad(lerp(106, 212, p));
-      return { hip: O, pitch: -90, armR: bones(dir(-0.3, 1, 0.08), dir(Math.cos(th), Math.sin(th), 0.08)), legR: reach([62, -82, 34], [0.6, 1, 0.1]) };
+      return { hip: O, pitch: -90, armR: bones(dir(-0.3, 1, 0.08), dir(Math.cos(th), Math.sin(th), out)), legR: reach([62, -82, 34], [0.6, 1, 0.1]) };
     },
     props: (k, b) => { flatBench(k, b); load(k, b); }
+  };
+}
+
+function barShrug(load: (k: Skeleton, b: Builder) => void, arms: Limb = bones(dir(0.2, -1, 0.1))): Motion {
+  return {
+    cam: { yaw: 58, pitch: 6 }, period: 2.4,
+    pose: p => ({ hip: O, pitch: 0, shrug: lerp(0, 15, p), ...STAND, armR: arms }),
+    props: (k, b) => { load(k, b); bodyFloor(b, k); }
   };
 }
 
@@ -909,7 +951,9 @@ const BY_ID: Record<string, MotionId> = {
   lat_pulldown_machine: 'lat_pulldown_machine', seated_row_cable: 'cable_row', chest_supported_row_dumbbell: 'chest_supported_row_db',
   pull_up: 'pull_up', back_extension_machine: 'back_extension_machine',
   lateral_raise_machine: 'lateral_raise_machine', rear_delt_fly_dumbbell: 'rear_delt_fly_db', rear_delt_fly_cable: 'rear_delt_fly_cable',
-  front_raise_cable: 'front_raise_cable', shrug_barbell: 'shrug_barbell', shrug_machine: 'shrug_machine',
+  front_raise_cable: 'front_raise_cable', shrug_barbell: 'shrug_barbell', shrug_ez_bar: 'shrug_ez_bar', overhead_triceps_extension_ez_bar: 'overhead_extension_ez', front_raise_ez_bar: 'front_raise_ez',
+  wrist_curl_ez_bar: 'wrist_curl_ez', reverse_wrist_curl_ez_bar: 'wrist_curl_ez', close_grip_bench_press_ez_bar: 'close_grip_bench', upright_row_ez_bar: 'upright_row', spider_curl_ez_bar: 'spider_curl',
+  shrug_machine: 'shrug_machine',
   preacher_curl_ez_bar: 'preacher_curl_bar', preacher_curl_machine: 'preacher_curl_machine', hammer_curl_cable: 'hammer_curl_cable', dumbbell_curl: 'db_curl',
   overhead_triceps_extension_dumbbell: 'overhead_extension_db', skull_crusher_dumbbell: 'skull_crusher_db', dip: 'dip',
   wrist_curl_barbell: 'wrist_curl_bar', wrist_curl_cable: 'wrist_curl_cable',
@@ -920,7 +964,7 @@ const BY_ID: Record<string, MotionId> = {
 
 /** Name keywords for custom exercises, checked in order. */
 const BY_NAME: [RegExp, MotionId][] = [
-  [/hammer/, 'hammer_curl'], [/preacher/, 'preacher_curl'], [/skull|lying tri/, 'skull_crusher'], [/pushdown|push-down/, 'pushdown'],
+  [/upright row/, 'upright_row'], [/spider/, 'spider_curl'], [/close.?grip.*(bench|press)/, 'close_grip_bench'], [/hammer/, 'hammer_curl'], [/preacher/, 'preacher_curl'], [/skull|lying tri/, 'skull_crusher'], [/pushdown|push-down/, 'pushdown'],
   [/overhead (tri|ext)|french press/, 'overhead_extension'], [/curl/, 'db_curl'], [/kickback/, 'glute_kickback'],
   [/pull-?up|chin-?up/, 'assisted_pull_up'], [/pulldown|pull-down/, 'lat_pulldown'], [/face pull/, 'face_pull'],
   [/row/, 'machine_row'], [/fly|flye|pec dec/, 'pec_dec'], [/machine.*(lateral|side) raise|(lateral|side) raise.*machine/, 'lateral_raise_machine'], [/lateral|side raise/, 'lateral_raise'], [/front raise/, 'front_raise'],

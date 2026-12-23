@@ -1,5 +1,6 @@
-import type { CycleState } from '../types';
+import type { CycleState, Session } from '../types';
 import { addDays } from './dates';
+import { hasStarted } from './sets';
 import { REST } from './splits';
 
 export function currentDayType(cycle: string[], state: CycleState, date: string): string {
@@ -32,6 +33,29 @@ export function skipDay(cycle: string[], state: CycleState, date: string): Cycle
   const type = currentDayType(cycle, state, date), scheduled = currentDayType(cycle, { index: state.index }, date);
   if (type === REST && scheduled !== REST) return { index: state.index };
   return advance(cycle, state, type);
+}
+
+/**
+ * Finish a day's workout. The cycle moves on once: not again when it already moved past that date,
+ * as after finishing, reopening and finishing again, or training on a day that was taken off.
+ */
+export function finishDay(cycle: string[], state: CycleState, date: string, dayType: string): CycleState {
+  if (state.since && state.since > date) return state;
+  return { ...advance(cycle, state, dayType), since: addDays(date, 1) };
+}
+
+/**
+ * Workouts left unfinished when their day ended: saved as finished if anything was filled in, which
+ * moves the cycle on. A workout day with nothing filled in stays next in line. Workouts from before
+ * the current cycle position are left alone.
+ */
+export function closeWorkouts(cycle: string[], state: CycleState, sessions: Session[], today: string): { state: CycleState; finished: Session[] } {
+  const from = state.since ? addDays(state.since, -1) : today;
+  const open = sessions.filter(s => !s.completed && s.date < today && s.date >= from && hasStarted(s)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  return {
+    state: open.reduce((c, s) => finishDay(cycle, c, s.date, s.dayType), state),
+    finished: open.map(s => ({ ...s, completed: true }))
+  };
 }
 
 /**

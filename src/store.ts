@@ -113,6 +113,9 @@ export function refreshToday() {
   notify();
 }
 
+/** A day spent resting, as kept in the history. */
+const restSession = (date: string): Session => ({ date, dayType: REST, profile: state.settings.activeProfile, completed: true, entries: [], source: 'app' });
+
 /** Move the cycle past rest days that are over, and keep each one in the history as rest. */
 async function passRestDays() {
   const { state: cycle, rested } = passRest(state.split.days, state.cycle, state.today);
@@ -120,7 +123,7 @@ async function passRestDays() {
   state.cycle = cycle;
   const days = rested
     .filter(d => { const s = state.sessions.get(d); return !s || (s.dayType === REST && !s.completed); })
-    .map((date): Session => ({ date, dayType: REST, profile: state.settings.activeProfile, completed: true, entries: [], source: 'app' }));
+    .map(restSession);
   for (const s of days) state.sessions.set(s.date, s);
   await DB.kvSet('cycle', cycle);
   if (days.length) await DB.putMany('sessions', days);
@@ -208,9 +211,9 @@ export function todayDayType(): string { return currentDayType(state.split.days,
 
 // ---------- split ----------
 /** Today's session is rebuilt from the new rotation unless work was already logged. */
-function dropUnstartedToday() {
+function dropUnstartedToday(dayOffToo = false) {
   const s = state.sessions.get(state.today);
-  if (s && !s.completed && !hasLoggedWork(s)) { state.sessions.delete(s.date); void DB.del('sessions', s.date); }
+  if (s && (!s.completed || (dayOffToo && s.dayType === REST)) && !hasLoggedWork(s)) { state.sessions.delete(s.date); void DB.del('sessions', s.date); }
 }
 export async function saveSplit(split: Split, index = state.cycle.index) {
   state.split = split;
@@ -254,8 +257,7 @@ export function dayChoices(): string[] {
 export async function setOverride(dayType: string | null) {
   state.cycle = dayType ? { ...state.cycle, override: { date: state.today, dayType } } : { index: state.cycle.index, since: state.cycle.since };
   await DB.kvSet('cycle', state.cycle);
-  const s = state.sessions.get(state.today);
-  if (s && !s.completed && !hasLoggedWork(s)) { state.sessions.delete(s.date); await DB.del('sessions', s.date); }
+  dropUnstartedToday(true); // also a day off, to train after all
   notify();
 }
 
@@ -313,10 +315,17 @@ export async function skipToday() {
   notify();
 }
 
+/** Take today off: it is kept as rest, and the cycle moves on as if today's day had been done, so the next day is up tomorrow. */
+export async function takeDayOff() {
+  state.cycle = { ...skipCycleDay(state.split.days, state.cycle, state.today), since: addDays(state.today, 1) };
+  await DB.kvSet('cycle', state.cycle);
+  await saveSession(restSession(state.today));
+}
+
 export async function setCycleIndex(index: number) {
   state.cycle = { index, since: state.today };
   await DB.kvSet('cycle', state.cycle);
-  dropUnstartedToday();
+  dropUnstartedToday(true);
   notify();
 }
 

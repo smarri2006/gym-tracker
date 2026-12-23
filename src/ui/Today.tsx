@@ -1,7 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { CardioLog, Entry, Exercise, FaultReason, Session, SetRow } from '../types';
 import {
-  state, useStore, dayChoices, todaySession, saveSession, completeSession, reopenSession, setOverride, skipToday,
+  state, useStore, dayChoices, todaySession, saveSession, completeSession, reopenSession, setOverride, skipToday, takeDayOff,
   saveSettings, saveTemplate, todayDayType, hasLoggedWork, makeEntry, prefsFor, sameSideAs, sidesFor
 } from '../store';
 import { FAULT_LABELS, cleanSets, emptySet, isFaultReason, lastEntryFor, workingSets } from '../logic/sets';
@@ -100,6 +100,7 @@ export function TodayView(props: { goSettings: () => void }) {
       )}
 
       {isRest && <RestGraphic />}
+      {isRest && !session.completed && <button class="btn danger solid block" onClick={skipRest}>Skip rest day</button>}
 
       {!isRest && (
         <section class="section">
@@ -132,7 +133,7 @@ export function TodayView(props: { goSettings: () => void }) {
             <button class="btn primary big block" disabled={!hasLoggedWork(session)} onClick={() => finish(session)}>Finish workout</button>
           )}
           {!session.completed && !hasLoggedWork(session) && (
-            <button class="btn danger solid block" onClick={() => skip(dayName)}>Skip {dayName}</button>
+            <button class="btn danger solid block" onClick={() => openSkip(dayName)}>Skip {dayName}</button>
           )}
           <button class="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => saveOrderAsTemplate(session)}>Save this order as the {dayName} template</button>
         </div>
@@ -151,15 +152,44 @@ function needsBackupReminder(): boolean {
   return dates.length > 0 && daysBetween(dates[0], state.today) >= 14;
 }
 
-/** Skip today's day (missed it, want to carry on with the cycle) after a confirm. Shown only before any set is logged. */
-async function skip(dayName: string) {
-  const days = state.split.days;
-  const next = days[skipDay(days, state.cycle, state.today).index];
-  const nextName = next === 'rest' ? 'a rest day' : state.templates.get(next)?.name ?? next;
-  if (!confirmDialog(`Skip ${dayName} today? Nothing is logged, and today moves on to ${nextName}.`)) return;
+/** What today's day turns into when it is skipped. */
+function nextUp(): string {
+  const next = state.split.days[skipDay(state.split.days, state.cycle, state.today).index];
+  return next === 'rest' ? 'Rest' : state.templates.get(next)?.name ?? next;
+}
+
+/** Skip today's workout, before any set is logged: do the next day now, or take today off. The cycle moves on either way. */
+function openSkip(dayName: string) {
+  const next = nextUp();
+  const id = pushSheet(`Skip ${dayName}`, () => {
+    const pick = async (go: () => Promise<void>, done: string) => { closeSheet(id); await go(); window.scrollTo(0, 0); toast(done); };
+    return (
+      <div class="list">
+        <button class="item" onClick={() => pick(skipToday, `Skipped ${dayName}`)}>
+          <span class="item-main">
+            <span class="item-title">{next === 'Rest' ? 'Rest today' : `Do ${next} today`}</span>
+            <span class="muted small">{next === 'Rest' ? 'Use the rest day in your cycle now. The workout after it is up tomorrow.' : 'Move on to the next day in your cycle now.'}</span>
+          </span>
+          <Icon name="chevronRight" size={18} class="chev" />
+        </button>
+        <button class="item" onClick={() => pick(takeDayOff, `Day off. Tomorrow: ${next}`)}>
+          <span class="item-main">
+            <span class="item-title">Take today off</span>
+            <span class="muted small">The cycle still moves on. Tomorrow: {next}.</span>
+          </span>
+          <Icon name="chevronRight" size={18} class="chev" />
+        </button>
+      </div>
+    );
+  });
+}
+
+async function skipRest() {
+  const next = nextUp();
+  if (!confirmDialog(`Skip this rest day? Today moves on to ${next === 'Rest' ? 'the next rest day' : next}.`)) return;
   await skipToday();
   window.scrollTo(0, 0);
-  toast(`Skipped ${dayName}`);
+  toast('Skipped rest day');
 }
 
 async function finish(s: Session) {

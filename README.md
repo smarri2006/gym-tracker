@@ -34,8 +34,8 @@ folder or named by `PRIVATE_CONFIG=/path/to/it`, that none of its values appear 
   full body, body part). The default is an 8-day Arnold-style cycle (chest/back, legs/abs,
   arms/shoulders, cardio, ×2 minus cardio, rest).
 - **Today**: the next day of your split, advancing when you finish a workout; "Change day" to do
-  another day instead, or "Skip" (before logging anything) to move on to the next day without logging
-  this one. Rest days show just a rest graphic, and the cycle moves on by itself the next day. The app's day starts at 3 am, so a late session (say 11 pm to 1 am) counts
+  another day instead, or "Skip" (before logging anything). Skip offers two ways, and the cycle moves on
+  with both: do the next day today, or take today off, with the next day up tomorrow. Rest days show a rest graphic and a "Skip rest day" button, and the cycle moves on by itself the next day. The app's day starts at 3 am, so a late session (say 11 pm to 1 am) counts
   as one day, and a workout in progress is never switched away from: the new day starts once it's finished. Working sets with
   weight, reps, RIR (0-3), optional warmup, prefills from the last session in the same gym profile
   and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set, with an

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, currentDayType, passRest } from '../src/logic/cycle';
+import { advance, currentDayType, passRest, skipDay } from '../src/logic/cycle';
 import { parseField, cleanNumber, fmtNum } from '../src/logic/validate';
 import { movingAverage, weeklyChange } from '../src/logic/bodyweight';
 import { setFlags, suggestBump } from '../src/logic/safety';
@@ -43,6 +43,12 @@ describe('cycle', () => {
     const st = { index: 0, override: { date: '2026-01-01', dayType: 'legs' } };
     expect(currentDayType(cycle, st, '2026-01-01')).toBe('legs');
     expect(currentDayType(cycle, st, '2026-01-02')).toBe('chest_back');
+  });
+  it('skips a rest day to the next workout, or back to the workout it replaced', () => {
+    expect(skipDay(cycle, { index: 7, since: '2026-01-08' }, '2026-01-08').index).toBe(0);
+    expect(skipDay(['a', 'rest', 'rest'], { index: 1 }, '2026-01-08').index).toBe(2);
+    expect(skipDay(cycle, { index: 1, override: { date: '2026-01-08', dayType: 'rest' } }, '2026-01-08')).toEqual({ index: 1 });
+    expect(skipDay(cycle, { index: 1 }, '2026-01-08').index).toBe(2);
   });
   it('moves past a rest day by itself once it is over', () => {
     const rest = { index: 7, since: '2026-01-08' };

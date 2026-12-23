@@ -36,7 +36,9 @@ folder or named by `PRIVATE_CONFIG=/path/to/it`, that none of its values appear 
 - **Today**: the next day of your split, advancing when you finish a workout; "Change day" to do
   another day instead, or "Skip" (before logging anything). Skip offers two ways, and the cycle moves on
   with both: do the next day today, or take today off, with the next day up tomorrow. Rest days show a rest graphic and a "Skip rest day" button, and the cycle moves on by itself the next day. The app's day starts at 3 am, so a late session (say 11 pm to 1 am) counts
-  as one day, and a workout in progress is never switched away from: the new day starts once it's finished. Working sets with
+  as one day. The cycle moves on when you finish a workout or skip a day. A workout
+  still going at 3 am stays open. One left open is saved as finished, under the day it was started, once it's
+  past 3 am and nothing in it has changed for 3 hours; with nothing filled in, the same workout stays next. Working sets with
   weight, reps, RIR (0-3), optional warmup, prefills from the last session in the same gym profile
   and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set, with an
   optional time per exercise. The screen stays awake from your first set until you finish.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, currentDayType, passRest, skipDay } from '../src/logic/cycle';
+import { advance, closeWorkouts, currentDayType, finishDay, LEFT_AFTER_MS, passRest, skipDay, workoutDay } from '../src/logic/cycle';
 import { parseField, cleanNumber, fmtNum } from '../src/logic/validate';
 import { movingAverage, weeklyChange } from '../src/logic/bodyweight';
 import { setFlags, suggestBump } from '../src/logic/safety';
@@ -49,6 +49,47 @@ describe('cycle', () => {
     expect(skipDay(['a', 'rest', 'rest'], { index: 1 }, '2026-01-08').index).toBe(2);
     expect(skipDay(cycle, { index: 1, override: { date: '2026-01-08', dayType: 'rest' } }, '2026-01-08')).toEqual({ index: 1 });
     expect(skipDay(cycle, { index: 1 }, '2026-01-08').index).toBe(2);
+  });
+  it('moves on once per finished workout, also after reopening it', () => {
+    const once = finishDay(cycle, { index: 0, since: '2026-01-01' }, '2026-01-05', 'chest_back');
+    expect(once).toEqual({ index: 1, since: '2026-01-06' });
+    expect(finishDay(cycle, once, '2026-01-05', 'chest_back')).toBe(once);
+    expect(finishDay(cycle, once, '2026-01-06', 'legs').index).toBe(2);
+  });
+  it('saves a workout left open when the day ends, only if something was filled in', () => {
+    const at = { index: 0, since: '2026-01-03' };
+    const day = (date: string, sets: ReturnType<typeof set>[], completed = false) => {
+      const s = session(date, [['pec_dec', sets]]);
+      return { ...s, completed, entries: s.entries.map(e => ({ ...e, warmup: { weight: null, reps: null } })) };
+    };
+    const typed = { ...set(20, 8), done: false }, empty = { ...typed, weight: null, reps: null };
+    for (const s of [set(20, 8), typed, { ...typed, reps: null }]) {
+      const r = closeWorkouts(cycle, at, [day('2026-01-05', [s])], '2026-01-06');
+      expect(r.state).toEqual({ index: 1, since: '2026-01-06' });
+      expect(r.finished.map(x => [x.date, x.completed])).toEqual([['2026-01-05', true]]);
+    }
+    expect(closeWorkouts(cycle, at, [day('2026-01-05', [empty])], '2026-02-01')).toEqual({ state: at, finished: [] });
+    expect(closeWorkouts(cycle, at, [day('2026-01-05', [set(20, 8)])], '2026-01-05').finished).toEqual([]); // still today
+    expect(closeWorkouts(cycle, at, [day('2025-12-01', [set(20, 8)]), day('2026-01-04', [set(20, 8)], true)], '2026-01-06')).toEqual({ state: at, finished: [] });
+  });
+  it('stays on a workout that is still going past the end of its day', () => {
+    const at = { index: 0, since: '2026-01-03' }, now = 1_800_000_000_000;
+    const open = (date: string, ago?: number, completed = false) => ({ ...session(date, [['pec_dec', [set(20, 8)]]]), completed, changedAt: ago === undefined ? undefined : now - ago });
+    const day = (...list: ReturnType<typeof open>[]) => workoutDay(at, list, '2026-01-06', now);
+    expect(day(open('2026-01-05', 60_000))).toBe('2026-01-05');
+    expect(day(open('2026-01-05', LEFT_AFTER_MS - 1))).toBe('2026-01-05');
+    expect(day(open('2026-01-05', LEFT_AFTER_MS))).toBe('2026-01-06'); // left
+    expect(day(open('2026-01-05', -9 * LEFT_AFTER_MS))).toBe('2026-01-06'); // the clock was wrong
+    expect(day(open('2026-01-05'))).toBe('2026-01-06'); // from before changes were timed
+    expect(day(open('2026-01-05', 60_000, true))).toBe('2026-01-06'); // finished
+    expect(day(open('2025-12-20', 60_000))).toBe('2026-01-06'); // an old one, just edited
+    expect(day()).toBe('2026-01-06');
+  });
+  it('saves a reopened workout again without moving on twice', () => {
+    const after = { index: 1, since: '2026-01-06' };
+    const r = closeWorkouts(cycle, after, [{ ...session('2026-01-05', [['pec_dec', [set(20, 8)]]]), completed: false }], '2026-01-06');
+    expect(r.state).toBe(after);
+    expect(r.finished).toHaveLength(1);
   });
   it('moves past a rest day by itself once it is over', () => {
     const rest = { index: 7, since: '2026-01-08' };

@@ -11,21 +11,23 @@ import { Icon } from './icons';
 export function BodyView() {
   const st = useStore();
   const [w, setW] = useState<number | null>(null);
-  const [date, setDate] = useState(st.today);
+  const today = st.dietToday; // the calendar date, also while a late workout is still open
+  const [picked, setDate] = useState<string | null>(null);
+  const date = picked ?? today;
   const [showAll, setShowAll] = useState(false);
   const unit = st.settings.bodyweightUnit;
   const entries = st.bodyweight;
-  const recent = entries.filter(e => e.date >= addDays(st.today, -89));
-  const ma = movingAverage(entries).filter(p => p.date >= addDays(st.today, -89));
-  const weekly = weeklyChange(entries, st.today);
-  const slope = trendSlope(entries, st.today);
+  const recent = entries.filter(e => e.date >= addDays(today, -89));
+  const ma = movingAverage(entries).filter(p => p.date >= addDays(today, -89));
+  const weekly = weeklyChange(entries, today);
+  const slope = trendSlope(entries, today);
   const thr = st.settings.weeklyGainThreshold;
   const trim = st.settings.trackDiet && thr != null && weekly != null && weekly > thr ? mostFlexibleItem(st.settings.diet.items) : undefined;
-  const loggedToday = entries.some(e => e.date === st.today);
+  const loggedToday = entries.some(e => e.date === today);
 
-  const origin = recent[0]?.date ?? st.today;
+  const origin = recent[0]?.date ?? today;
   const x = (d: string) => daysBetween(origin, d);
-  const trendStart = addDays(st.today, -20);
+  const trendStart = addDays(today, -20);
   const lastMa = ma[ma.length - 1];
   const trendPts = slope != null && lastMa
     ? [{ x: x(trendStart < origin ? origin : trendStart), y: lastMa.avg - slope * daysBetween(trendStart < origin ? origin : trendStart, lastMa.date) }, { x: x(lastMa.date), y: lastMa.avg }]
@@ -84,10 +86,10 @@ export function BodyView() {
         <div class="panel stack">
           <div class="grid2">
             <label class="field">Weight ({unit})<NumField kind="bodyweight" value={w} onChange={setW} placeholder={lastMa ? fmtNum(lastMa.avg, 1) : ''} /></label>
-            <label class="field">Date<input class="text" type="date" value={date} max={st.today} onChange={e => setDate((e.target as HTMLInputElement).value)} /></label>
+            <label class="field">Date<input class="text" type="date" value={date} max={today} onChange={e => setDate((e.target as HTMLInputElement).value)} /></label>
           </div>
           <button class="btn primary block" disabled={w === null} onClick={async () => {
-            if (w === null || !isISODate(date) || date > st.today) { toast('Check weight and date'); return; }
+            if (w === null || !isISODate(date) || date > today) { toast('Check weight and date'); return; }
             await putBodyweight({ date, weight: w }); setW(null); toast('Logged');
           }}>Log weight</button>
         </div>

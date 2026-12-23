@@ -4,7 +4,7 @@ Offline-first PWA (Vite + TypeScript + Preact, `idb`, SheetJS, Vitest). Static G
 
 ## Rules
 - The repo is public. Never commit personal data: no targets, bodyweight, workout history, names,
-  emails, or real config values. Use `data/sample-config.json` / fake data for tests and screenshots.
+  emails, or real config values. Use `my-config.example.json` / fake data for tests and screenshots.
 - Personal values reach the app only through the in-app config/xlsx import, stored in IndexedDB.
 - The optional training warnings feature is called "Safety cues"; keep wording neutral.
 - Stored numbers must always be valid numbers or null. Parse user/sheet input via `src/logic/validate.ts`.

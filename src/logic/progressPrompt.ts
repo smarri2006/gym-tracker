@@ -9,7 +9,7 @@ import { compareWeight, topSet, workingSets } from './sets';
 import { fmtReps, sideGroup, type SideGroup } from './sides';
 import { regionStatus, scoreRegions } from './scoring';
 import { movingAverage, weeklyChange } from './bodyweight';
-import { dayHitsTargets, dietTotals, streak } from './diet';
+import { dayHitsTargets, dietTotals, hasFood, streak } from './diet';
 import { fmtNum } from './validate';
 
 export interface ProgressContext {
@@ -199,11 +199,11 @@ export function progressSummary(ctx: ProgressContext): string {
     out.push('', '## Diet, last 4 weeks');
     const { calories, proteinG } = st.targets;
     const days = [...Array(28)].map((_, i) => ctx.diet.get(addDays(today, -i)))
-      .filter((d): d is DietDay => !!d && (Object.values(d.checked).some(Boolean) || Object.values(d.free).some(f => f.kcal || f.proteinG)));
+      .filter((d): d is DietDay => !!d && hasFood(d));
     out.push(`Targets: ${calories != null ? `${fmtNum(calories, 0)} kcal` : 'no calorie target'}, ${proteinG != null ? `${fmtNum(proteinG, 0)} g protein` : 'no protein target'} per day.`);
     if (!days.length) out.push('No days logged.');
     else {
-      const t = days.map(d => dietTotals(d, st.diet.items));
+      const t = days.map(d => dietTotals(d, st.diet.items).combined);
       const avg = (k: 'kcal' | 'proteinG') => t.reduce((x, y) => x + y[k], 0) / t.length;
       out.push(`${days.length} days logged; on those days, average ${fmtNum(avg('kcal'), 0)} kcal and ${fmtNum(avg('proteinG'), 0)} g protein.`);
       if (calories != null || proteinG != null) {

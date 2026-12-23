@@ -13,8 +13,10 @@ export const EXAMPLE_CONFIG = {
   gymProfiles: ['Home gym'],
   dietChecklist: {
     items: [
-      { id: 'oats', meal: 'breakfast', label: 'Oats with milk', kcal: 350, proteinG: 15 },
-      { id: 'nuts', meal: 'snack', label: 'Mixed nuts, small handful', kcal: 170, proteinG: 5, maxPerSitting: { amount: 30, unit: 'g' } }
+      { id: 'oats', type: 'check', meal: 'breakfast', label: 'Oats with milk', kcal: 350, proteinG: 15 },
+      { id: 'nuts', type: 'check', meal: 'snack', label: 'Mixed nuts, small handful', kcal: 170, proteinG: 5, maxPerSitting: { amount: 30, unit: 'g' } },
+      { id: 'strawberries', type: 'counter', meal: 'snack', label: 'Strawberries', unit: 'strawberry', step: 1, perUnit: { kcal: 4, proteinG: 0.1 }, suggestedDaily: 8, optional: true },
+      { id: 'canteen_lunch', type: 'check', meal: 'lunch', label: 'Canteen lunch, rough guess', kcal: 600, proteinG: 25, assumed: true }
     ],
     freeEntryMeals: ['lunch', 'dinner'],
     supplements: [{ id: 'creatine', label: 'Creatine 5 g' }, { id: 'vitamin_d', label: 'Vitamin D', optional: true }]
@@ -43,7 +45,10 @@ Ask me about:
 6. A weekly weight-gain alert: the app points it out when I gain faster than this per week, in my unit. To suggest one, ask my goal; for building muscle, about 0.5% of bodyweight per week.
 7. (diet) A daily calorie target and a daily protein target in grams. If I don't have them, ask my goal (build muscle, lose fat or maintain), age, height, bodyweight and how active I am. Estimate calories with the Mifflin-St Jeor equation times an activity factor, then add about 250 kcal to build muscle or take off about 400 to lose fat. Suggest protein at about 1.6-2.2 g per kg of bodyweight. Round the numbers and show me the working.
 8. (diet) Water: a daily goal in ml, the size of the glass or bottle I usually drink from (300 ml if I'm not sure), and whether I want a higher goal on training days and a lower one on rest days. To suggest a daily goal, about 30-35 ml per kg of bodyweight. The app counts glasses, so give the "waterTracker" goals in glasses, with barMax a little above the highest one.
-9. (diet) What I eat on a normal day, meal by meal. For each regular food: a short label, its meal, and kcal and protein (g) per serving. Estimate the numbers for me and let me correct them. If I want a limit on how much of a food I have at once, add maxPerSitting.
+9. (diet) What I eat on a normal day, meal by meal. For each regular food: a short label, its meal, and kcal and protein (g) per serving. Estimate the numbers for me and let me correct them. Each food is one of two types:
+   - "check": eaten or not, with fixed kcal and protein.
+   - "counter": something I count by the piece and have a varying amount of. Give perUnit (kcal and protein of one piece), the unit in singular, and suggestedDaily if I aim for a number. There is no upper limit.
+   Also ask which foods are extras: "optional": true keeps them out of the required total. For a meal I can't track exactly, add a cautious estimate with "assumed": true. If I want a limit on how much of a "check" food I have at once, add maxPerSitting.
 10. (diet) Which meals I'd rather type in each day instead of ticking from a list.
 11. (diet) Supplements I take, and which of them are optional.
 

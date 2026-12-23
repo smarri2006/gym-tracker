@@ -5,7 +5,7 @@ import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise
 import { defaultSettings, applyConfig } from './logic/config';
 import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge';
 import { advance, currentDayType, skipDay as skipCycleDay } from './logic/cycle';
-import { today } from './logic/dates';
+import { calendarDay, today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
 import { waterDay, type WaterDay } from './logic/water';
 import { newEntry, resizeUnstarted } from './logic/sets';
@@ -31,14 +31,17 @@ export interface State {
   split: Split;
   lastBackupAt: string | null;
   persisted: boolean | null;
+  /** The workout day: changes at 3 am. */
   today: string;
+  /** The diet day: changes at midnight. */
+  dietToday: string;
 }
 
 export const state: State = {
   ready: false,
   exercises: new Map(), templates: new Map(), sessions: new Map(), diet: new Map(), bodyweight: [],
   settings: defaultSettings(seed.defaultTargets.ranges, seed.defaultTargets.optionalRegions),
-  cycle: { index: 0 }, split: defaultSplit(seed), lastBackupAt: null, persisted: null, today: today()
+  cycle: { index: 0 }, split: defaultSplit(seed), lastBackupAt: null, persisted: null, today: today(), dietToday: calendarDay()
 };
 
 const listeners = new Set<() => void>();
@@ -93,10 +96,12 @@ async function requestPersist() {
 }
 
 /**
- * Re-check the date (the app may stay open past 3 am). A workout in progress keeps its day: the
+ * Re-check the dates (the app may stay open past midnight and 3 am). A workout in progress keeps its day: the
  * switch waits until it is finished, so a late session is never split across two dates.
  */
 export function refreshToday() {
+  const c = calendarDay();
+  if (c !== state.dietToday) { state.dietToday = c; notify(); }
   const t = today();
   if (t === state.today) return;
   const s = state.sessions.get(state.today);
@@ -352,14 +357,14 @@ export function dietDay(date: string): DietDay { return state.diet.get(date) ?? 
 export function waterDayOn(date: string): WaterDay {
   const s = state.sessions.get(date);
   if (s && (s.completed || hasLoggedWork(s))) return waterDay(s.dayType, s.entries.map(e => e.exerciseId), state.exercises);
-  if (date !== state.today) return waterDay(null, [], state.exercises);
-  const planned = todayDayType();
+  if (date !== state.today && date !== state.dietToday) return waterDay(null, [], state.exercises);
+  const planned = currentDayType(state.split.days, state.cycle, date);
   return waterDay(planned, state.templates.get(planned)?.main ?? [], state.exercises);
 }
 export async function saveDietDay(d: DietDay) {
   state.diet.set(d.date, d);
+  notify(); // before the write, so quick taps on a counter show at once
   await DB.put('diet', structuredClone(d));
-  notify();
 }
 export async function putBodyweight(e: BodyweightEntry, doNotify = true) {
   state.bodyweight = [...state.bodyweight.filter(x => x.date !== e.date), e].sort((a, b) => (a.date < b.date ? -1 : 1));

@@ -23,6 +23,9 @@ const RULES: Record<FieldKind, { int: boolean; min: number; max: number }> = {
   glasses: { int: false, min: 0.25, max: 40 }
 };
 
+/** The values a field accepts. */
+export const fieldRange = (kind: FieldKind) => RULES[kind];
+
 /** Returns null for an empty field, NaN for an invalid one, or the number. */
 export function parseField(raw: string, kind: FieldKind): number | null {
   const s = raw.trim();

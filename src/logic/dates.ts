@@ -13,6 +13,8 @@ export function today(now: Date = new Date()): string {
   if (d.getHours() < DAY_STARTS_AT_HOUR) d.setDate(d.getDate() - 1);
   return toISODate(d);
 }
+/** Today's calendar date: it changes at local midnight. The diet log uses this one. */
+export const calendarDay = (now: Date = new Date()): string => toISODate(now);
 export function parseISODate(s: string): Date {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);

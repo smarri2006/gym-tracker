@@ -88,15 +88,32 @@ export interface Session {
   source?: 'app' | 'import';
 }
 
-export interface DietItem {
+export interface Macros { kcal: number; proteinG: number }
+
+interface DietItemBase {
   id: string;
   meal: string;
   label: string;
-  kcal: number;
-  proteinG: number;
-  maxPerSitting?: { amount: number; unit: string };
+  /** Left out of the "required" totals. */
+  optional?: boolean;
+  /** A rough credit for food that isn't tracked exactly. */
+  assumed?: boolean;
   flexible?: boolean;
 }
+/** Eaten or not, with fixed macros. Items saved before counters existed have no type. */
+export interface CheckItem extends DietItemBase, Macros {
+  type?: 'check';
+  maxPerSitting?: { amount: number; unit: string };
+}
+/** Counted by the piece, with no upper limit. */
+export interface CounterItem extends DietItemBase {
+  type: 'counter';
+  unit: string;
+  step: number;
+  perUnit: Macros;
+  suggestedDaily: number | null;
+}
+export type DietItem = CheckItem | CounterItem;
 export interface Supplement { id: string; label: string; optional?: boolean }
 
 export interface FreeEntry { text: string; kcal: number | null; proteinG: number | null }
@@ -104,6 +121,8 @@ export interface FreeEntry { text: string; kcal: number | null; proteinG: number
 export interface DietDay {
   date: string;
   checked: Record<string, boolean>;
+  /** Counter items: how many. Days saved before counters existed don't have it. */
+  counts?: Record<string, number>;
   free: Record<string, FreeEntry>;
   supplements: Record<string, boolean>;
   sittings: Record<string, number[]>;

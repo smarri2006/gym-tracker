@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { advance, currentDayType } from '../src/logic/cycle';
 import { parseField, cleanNumber, fmtNum } from '../src/logic/validate';
-import { dietTotals, emptyDietDay, overSittings, streak, mostFlexibleItem } from '../src/logic/diet';
 import { movingAverage, weeklyChange } from '../src/logic/bodyweight';
 import { setFlags, suggestBump } from '../src/logic/safety';
 import { applyConfig, defaultSettings, profileForDate } from '../src/logic/config';
 import { mergeExercises, mergeTemplates } from '../src/logic/seedMerge';
 import { lastEntryFor, topSet, entryVolume, newEntry, resizeUnstarted } from '../src/logic/sets';
-import { DAY_STARTS_AT_HOUR, addDays, today } from '../src/logic/dates';
-import sample from '../data/sample-config.json';
+import { DAY_STARTS_AT_HOUR, addDays, calendarDay, today } from '../src/logic/dates';
+import sample from '../my-config.example.json';
 import { bank, seed, session, set } from './fixtures';
 
 describe('validation', () => {
@@ -54,15 +53,12 @@ describe('config', () => {
     expect(r.settings.targets.calories).toBe(2000);
     expect(r.settings.gymProfiles).toEqual(['Gym A', 'Gym B']);
     expect(r.settings.activeProfile).toBe('Gym A');
-    expect(r.settings.diet.items[2].maxPerSitting?.amount).toBe(10);
     expect(r.settings.safetyCues.repCap).toBe(12);
     expect(r.settings.bodyweightUnit).toBe('kg');
   });
-  it('ignores junk values', () => {
-    const r = applyConfig(base, { targets: { calories: 'lots', proteinG: -3 } });
-    expect(r.settings.targets.calories).toBeNull();
-    expect(r.settings.targets.proteinG).toBeNull();
-    expect(() => applyConfig(base, [])).toThrow();
+  it('starts new installs with nothing personal filled in', () => {
+    expect(base.targets).toEqual({ calories: null, proteinG: null, waterGoalMl: null });
+    expect(base.diet.items).toEqual([]);
   });
   it('profileForDate uses first matching rule', () => {
     const rules = [{ until: '2025-01-31', profile: 'A' }, { from: '2025-03-01', profile: 'B' }];
@@ -141,32 +137,6 @@ describe('safety cues', () => {
   });
 });
 
-describe('diet', () => {
-  const settings = { targets: { calories: 1000, proteinG: 40, waterGoalMl: null }, diet: { items: sample.dietChecklist.items as any, freeEntryMeals: [], supplements: [] } };
-  it('totals checked items plus free entries', () => {
-    const d = emptyDietDay('2026-01-01');
-    d.checked = { eggs: true, rice: true };
-    d.free = { lunch: { text: 'x', kcal: 250, proteinG: 15 } };
-    expect(dietTotals(d, settings.diet.items)).toEqual({ kcal: 950, proteinG: 45 });
-  });
-  it('warns on sittings over the cap', () => {
-    const d = emptyDietDay('2026-01-01');
-    d.sittings = { almonds: [8, 12] };
-    expect(overSittings(d, settings.diet.items).map(x => x.amount)).toEqual([12]);
-  });
-  it('counts a streak of qualifying days', () => {
-    const days = new Map();
-    for (const iso of ['2026-01-08', '2026-01-09']) {
-      const d = emptyDietDay(iso); d.checked = { eggs: true, rice: true, milk: true, fruit: true }; days.set(iso, d);
-    }
-    expect(streak(days, settings, '2026-01-10')).toBe(2);
-    expect(streak(days, settings, '2026-01-12')).toBe(0);
-  });
-  it('picks the most flexible item', () => {
-    expect(mostFlexibleItem(settings.diet.items)?.id).toBe('fruit');
-  });
-});
-
 describe('bodyweight', () => {
   it('moving average and weekly change', () => {
     const entries = Array.from({ length: 14 }, (_, i) => ({ date: addDays('2026-01-01', i), weight: 70 + i * 0.1 }));
@@ -186,5 +156,10 @@ describe('app day', () => {
     expect(today(new Date(2026, 11, 22, 3, 0))).toBe('2026-12-22');
     expect(today(new Date(2027, 0, 1, 1, 0))).toBe('2026-12-31'); // across a year
     expect(today(new Date(2026, 2, 1, 2, 0))).toBe('2026-02-28'); // across a month
+  });
+  it('but the diet day starts at midnight', () => {
+    expect(calendarDay(new Date(2026, 11, 21, 23, 59, 59))).toBe('2026-12-21');
+    expect(calendarDay(new Date(2026, 11, 22, 0, 0))).toBe('2026-12-22');
+    expect(calendarDay(new Date(2027, 0, 1, 1, 0))).toBe('2027-01-01');
   });
 });

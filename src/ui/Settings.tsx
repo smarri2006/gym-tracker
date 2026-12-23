@@ -65,10 +65,13 @@ export function SettingsView() {
   const importCfg = async () => {
     const f = await pickFile('.json,application/json'); if (!f) return;
     try {
-      const warnings = await importConfig(JSON.parse(await f.text()));
+      const text = await f.text();
+      let raw: unknown;
+      try { raw = JSON.parse(text); } catch { throw new Error('That file is not valid JSON. It may be cut off, or have a missing comma or quote.'); }
+      const warnings = await importConfig(raw);
       toast(warnings.length ? `Imported with ${warnings.length} warning(s)` : 'Config imported');
       if (warnings.length) alert(warnings.join('\n'));
-    } catch (e) { alert(`Could not import config: ${(e as Error).message}`); }
+    } catch (e) { alert(`Could not import this config.\n${(e as Error).message}`); }
   };
 
   return (
@@ -314,7 +317,7 @@ function PasteConfig(props: { done: () => void }) {
           try { setText(await navigator.clipboard.readText()); setErr(''); } catch { setErr('Could not read the clipboard. Long-press the box above and tap Paste.'); }
         }}>Paste from clipboard</button>
       )}
-      {err && <div class="notice warn small" role="alert">{err}</div>}
+      {err && <div class="notice warn small" role="alert" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{err}</div>}
       <button class="btn primary block" disabled={!text.trim()} onClick={run}>Import config</button>
     </div>
   );

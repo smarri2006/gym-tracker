@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useStore, putBodyweight, deleteBodyweight } from '../store';
 import { movingAverage, trendSlope, weeklyChange } from '../logic/bodyweight';
-import { mostFlexibleItem } from '../logic/diet';
+import { mostFlexibleItem, planned } from '../logic/diet';
 import { addDays, daysBetween, fmtDate, isISODate } from '../logic/dates';
 import { fmtNum } from '../logic/validate';
 import { NumField, toast, confirmDialog } from './common';
@@ -75,7 +75,7 @@ export function BodyView() {
       {trim && (
         <div class="notice warn">
           <Icon name="info" class="icon" />
-          <span>Gaining about {fmtNum(weekly!, 2)} {unit} a week, above your {thr} {unit} threshold. Consider trimming {trim.label} ({trim.kcal} kcal).</span>
+          <span>Gaining about {fmtNum(weekly!, 2)} {unit} a week, above your {thr} {unit} threshold. Consider trimming {trim.label} ({fmtNum(planned(trim).kcal, 0)} kcal).</span>
         </div>
       )}
 

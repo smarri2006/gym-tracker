@@ -100,6 +100,7 @@ export function TodayView(props: { goSettings: () => void }) {
       )}
 
       {isRest && <RestGraphic />}
+      {isRest && !session.completed && <button class="btn danger solid block" onClick={() => skip('rest day')}>Skip rest day</button>}
 
       {!isRest && (
         <section class="section">
@@ -156,7 +157,8 @@ async function skip(dayName: string) {
   const days = state.split.days;
   const next = days[skipDay(days, state.cycle, state.today).index];
   const nextName = next === 'rest' ? 'a rest day' : state.templates.get(next)?.name ?? next;
-  if (!confirmDialog(`Skip ${dayName} today? Nothing is logged, and today moves on to ${nextName}.`)) return;
+  const ask = todayDayType() === 'rest' ? 'Skip this rest day? Today moves on to' : `Skip ${dayName} today? Nothing is logged, and today moves on to`;
+  if (!confirmDialog(`${ask} ${nextName}.`)) return;
   await skipToday();
   window.scrollTo(0, 0);
   toast(`Skipped ${dayName}`);

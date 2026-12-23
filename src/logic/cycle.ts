@@ -25,10 +25,13 @@ export function advance(cycle: string[], state: CycleState, doneDayType: string)
 
 /**
  * Skip today: the cycle moves on exactly as if today's day had been finished, but nothing is
- * logged. Today then shows the next day. Clears any "doing a different day" choice.
+ * logged. Today then shows the next day. Clears any "doing a different day" choice. Skipping a rest
+ * day that was picked instead of a workout goes back to that workout.
  */
 export function skipDay(cycle: string[], state: CycleState, date: string): CycleState {
-  return advance(cycle, state, currentDayType(cycle, state, date));
+  const type = currentDayType(cycle, state, date), scheduled = currentDayType(cycle, { index: state.index }, date);
+  if (type === REST && scheduled !== REST) return { index: state.index };
+  return advance(cycle, state, type);
 }
 
 /**

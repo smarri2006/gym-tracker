@@ -20,9 +20,12 @@ Diet tab (`"trackDiet": false`, or **Settings → Diet tracking**). Each person'
 own phone.
 
 Or write a `my-config.json` by hand and import it in **Settings → Import config file**. See
-`data/sample-config.json` for the shape (all sample values are fake).
+`my-config.example.json` for the shape (all sample values are made up). The file is checked before
+anything is saved: if a field is wrong, nothing is imported and the message names each one.
 
-`my-config.json`, `*.xlsx`, `*.csv` and `backups/` are gitignored. Never commit them.
+`my-config*.json` (except the example), `*.xlsx`, `*.csv` and `backups/` are gitignored. Never commit
+them. `tests/privacy.test.mjs` checks that no real config is tracked and, when yours is in the repo
+folder or named by `PRIVATE_CONFIG=/path/to/it`, that none of its values appear in any file.
 
 ## Features
 
@@ -32,7 +35,7 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
   arms/shoulders, cardio, ×2 minus cardio, rest).
 - **Today**: the next day of your split, advancing when you finish a workout; "Change day" to do
   another day instead, or "Skip" (before logging anything) to move on to the next day without logging
-  this one. The app's day starts at 3 am, so a late session (say 11 pm to 1 am) counts
+  this one. Rest days show just a rest graphic, and the cycle moves on by itself the next day. The app's day starts at 3 am, so a late session (say 11 pm to 1 am) counts
   as one day, and a workout in progress is never switched away from: the new day starts once it's finished. Working sets with
   weight, reps, RIR (0-3), optional warmup, prefills from the last session in the same gym profile
   and variant tag. Drag the ⋮⋮ handle to reorder. Rest timer starts when you tick a set, with an
@@ -56,11 +59,16 @@ Or write a `my-config.json` by hand and import it in **Settings → Import confi
 - **Cardio**: minutes, distance, optional average HR and a talk-test yes/no.
 - **Safety cues** (toggle): rep-cap and RIR 0 flags, breathing reminder, high-strain badge,
   weight-bump hint when every set hits the cap.
-- **Diet**: checklist grouped by meal, running calories/protein, free entries, supplements,
-  per-sitting caps, day history and a streak.
+- **Diet**: checklist grouped by meal, with items you tick (`"type": "check"`) and items you count by
+  the piece (`"type": "counter"`, with − and + and no upper limit). `"optional": true` keeps an item
+  out of the required total; `"assumed": true` tags a rough credit for food you can't track exactly.
+  The panel at the top shows required, optional, free entry and combined totals and what's left to
+  your targets; marks on the bars show where the day ends with everything required done, and with the
+  suggested optional items too. Also supplements, per-sitting caps on ticked items, editable past days
+  and a streak. The diet day changes at midnight (the workout day at 3 am).
 - **Water**: a row of glasses in the Diet tab that fill up with − and + (one standard glass, 300 ml by
   default, per tap), with the day's goal marked. Rest, training and other (cardio-only) days can have their own goal. Set the glass size and
-  goals in Settings, or with `waterTracker` in the config (see `data/sample-config.json`).
+  goals in Settings, or with `waterTracker` in the config (see `my-config.example.json`).
 - **Bodyweight**: log, 7-day average, trend line, weekly-gain alert.
 - **Progress**: top-set weight and volume per exercise, per-profile filter, muscle volume per cycle.
 - **Ask AI about your progress** (Progress tab): copies a compact summary (training frequency, top

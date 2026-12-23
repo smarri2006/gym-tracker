@@ -57,6 +57,9 @@ export function ToastHost() {
  * Text input that only ever reports a valid number or null upward.
  * Invalid text stays local and is shown in red; it is never saved.
  */
+/** A light tap on phones that support it (iPhone web apps don't). */
+export const haptic = () => { navigator.vibrate?.(10); };
+
 export function NumField(props: {
   value: number | null; kind: FieldKind; onChange: (n: number | null) => void;
   placeholder?: string; label?: string; class?: string; flag?: boolean; ariaLabel?: string;

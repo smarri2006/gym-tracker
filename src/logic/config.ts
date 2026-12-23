@@ -1,5 +1,6 @@
 import type { BodyweightEntry, DietItem, ProfileRule, Settings, Supplement } from '../types';
 import { isISODate } from './dates';
+import { CONFIG_KEYS, ConfigError, configProblems } from './configSchema';
 import { cleanNumber } from './validate';
 import { DEFAULT_WATER, parseWater } from './water';
 
@@ -37,9 +38,6 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 
 export interface ConfigResult { settings: Settings; bodyweight: BodyweightEntry[]; warnings: string[] }
 
-/** Top-level config keys applyConfig reads. Anything else is reported, so a typo is not silently dropped; keys starting with "_" are notes. */
-export const CONFIG_KEYS = ['gender', 'trackDiet', 'targets', 'safetyCues', 'gymProfiles', 'importRules', 'waterTracker', 'dietChecklist', 'bodyweight'];
-
 /** Reads a gender answer ("female", "Woman", "F", ...); undefined when it is neither. */
 export function parseGender(v: unknown): Settings['gender'] | undefined {
   const g = typeof v === 'string' ? v.trim().toLowerCase() : '';
@@ -48,23 +46,21 @@ export function parseGender(v: unknown): Settings['gender'] | undefined {
   return undefined;
 }
 
-/** Apply an imported my-config.json onto current settings. Unknown or invalid fields are ignored with a warning. */
+/**
+ * Apply an imported my-config.json onto current settings. Throws a ConfigError listing every problem
+ * when the config does not fit the schema, so nothing is half-imported. Missing fields get defaults.
+ * Unknown top-level fields only warn, so a typo is not silently dropped; keys starting with "_" are notes.
+ */
 export function applyConfig(current: Settings, raw: unknown): ConfigResult {
-  const c = obj(raw);
-  if (!c) throw new Error('Config must be a JSON object.');
+  const problems = configProblems(raw);
+  if (problems.length) throw new ConfigError(problems);
+  const c = obj(raw)!;
   const s: Settings = structuredClone(current);
   const warnings: string[] = [];
   for (const k of Object.keys(c)) if (!CONFIG_KEYS.includes(k) && !k.startsWith('_')) warnings.push(`Ignored unknown field "${k}".`);
 
-  if (c.gender !== undefined) {
-    const g = parseGender(c.gender);
-    if (g) s.gender = g; else warnings.push('Ignored "gender": use "male" or "female".');
-  }
-
-  if (c.trackDiet !== undefined) {
-    if (typeof c.trackDiet === 'boolean') s.trackDiet = c.trackDiet;
-    else warnings.push('Ignored "trackDiet": use true or false.');
-  }
+  s.gender = parseGender(c.gender) ?? s.gender;
+  s.trackDiet = bool(c.trackDiet, s.trackDiet);
 
   const t = obj(c.targets);
   if (t) {
@@ -108,10 +104,10 @@ export function applyConfig(current: Settings, raw: unknown): ConfigResult {
     const rules: ProfileRule[] = [];
     for (const r of Array.isArray(ir.profileByDate) ? ir.profileByDate : []) {
       const o = obj(r); const profile = str(o?.profile);
-      if (!o || !profile) { warnings.push('Skipped an import rule without a profile.'); continue; }
+      if (!o || !profile) continue;
       const rule: ProfileRule = { profile };
-      if (o.from !== undefined) { if (isISODate(o.from)) rule.from = o.from; else warnings.push(`Bad "from" date in import rule for ${profile}.`); }
-      if (o.until !== undefined) { if (isISODate(o.until)) rule.until = o.until; else warnings.push(`Bad "until" date in import rule for ${profile}.`); }
+      if (isISODate(o.from)) rule.from = o.from;
+      if (isISODate(o.until)) rule.until = o.until;
       rules.push(rule);
     }
     s.importRules = { profileByDate: rules, skipUndatedRows: bool(ir.skipUndatedRows, true) };
@@ -119,20 +115,7 @@ export function applyConfig(current: Settings, raw: unknown): ConfigResult {
 
   const dc = obj(c.dietChecklist);
   if (dc) {
-    const items: DietItem[] = [];
-    for (const it of Array.isArray(dc.items) ? dc.items : []) {
-      const o = obj(it); const id = str(o?.id); const label = str(o?.label);
-      if (!o || !id || !label) { warnings.push('Skipped a diet item without id/label.'); continue; }
-      const item: DietItem = {
-        id, label, meal: str(o.meal) ?? 'other',
-        kcal: cleanNumber(o.kcal, 'kcal') ?? 0, proteinG: cleanNumber(o.proteinG, 'protein') ?? 0
-      };
-      const m = obj(o.maxPerSitting);
-      const amt = m ? cleanNumber(m.amount, 'count') : null;
-      if (m && amt !== null) item.maxPerSitting = { amount: amt, unit: str(m.unit) ?? '' };
-      if (o.flexible === true) item.flexible = true;
-      items.push(item);
-    }
+    const items = (Array.isArray(dc.items) ? dc.items : []).map(it => parseDietItem(obj(it)!));
     const supps: Supplement[] = [];
     for (const sp of Array.isArray(dc.supplements) ? dc.supplements : []) {
       const o = obj(sp); const id = str(o?.id); const label = str(o?.label);
@@ -156,6 +139,23 @@ export function applyConfig(current: Settings, raw: unknown): ConfigResult {
 
   s.configImported = true;
   return { settings: s, bodyweight: bw, warnings };
+}
+
+/** One checklist item that already passed the schema, with defaults filled in. */
+function parseDietItem(o: Record<string, unknown>): DietItem {
+  const base = {
+    id: str(o.id)!, label: str(o.label)!, meal: str(o.meal) ?? 'other',
+    ...(o.optional === true && { optional: true }), ...(o.assumed === true && { assumed: true }), ...(o.flexible === true && { flexible: true })
+  };
+  const macros = (m: Record<string, unknown>) => ({ kcal: cleanNumber(m.kcal, 'kcal') ?? 0, proteinG: cleanNumber(m.proteinG, 'protein') ?? 0 });
+  if (o.type === 'counter') {
+    return {
+      ...base, type: 'counter', unit: str(o.unit) ?? 'piece', step: cleanNumber(o.step, 'count') ?? 1,
+      perUnit: macros(obj(o.perUnit)!), suggestedDaily: cleanNumber(o.suggestedDaily, 'count')
+    };
+  }
+  const m = obj(o.maxPerSitting), amount = m ? cleanNumber(m.amount, 'count') : null;
+  return { ...base, type: 'check', ...macros(o), ...(m && amount !== null && { maxPerSitting: { amount, unit: str(m.unit) ?? '' } }) };
 }
 
 export function profileForDate(date: string, rules: ProfileRule[]): string | undefined {

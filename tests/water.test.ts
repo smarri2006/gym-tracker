@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WATER, barGlasses, glassFill, goalGlass, parseWater, tapWater, toGlasses, toOz, waterDay, waterGoal } from '../src/logic/water';
 import { applyConfig, defaultSettings } from '../src/logic/config';
-import sample from '../data/sample-config.json';
+import sample from '../my-config.example.json';
 import type { WaterTracker } from '../src/types';
 import { bank, seed } from './fixtures';
 

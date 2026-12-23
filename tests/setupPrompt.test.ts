@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyConfig, defaultSettings } from '../src/logic/config';
 import { EXAMPLE_CONFIG, MEALS, SETUP_PROMPT, extractConfigJson } from '../src/logic/setupPrompt';
 import { MEAL_LABELS } from '../src/logic/diet';
-import sample from '../data/sample-config.json';
+import sample from '../my-config.example.json';
 import { seed } from './fixtures';
 
 const base = defaultSettings(seed.defaultTargets.ranges, seed.defaultTargets.optionalRegions);
@@ -12,8 +12,8 @@ describe('setup prompt', () => {
     const r = applyConfig(base, EXAMPLE_CONFIG);
     expect(r.warnings).toEqual([]);
     expect(r.settings.targets.calories).toBe(2400);
-    expect(r.settings.diet.items).toHaveLength(2);
-    expect(r.settings.diet.items[1].maxPerSitting).toEqual({ amount: 30, unit: 'g' });
+    // every field in it is read: nothing is dropped or defaulted
+    expect(r.settings.diet.items).toEqual(EXAMPLE_CONFIG.dietChecklist.items);
     expect(r.settings.diet.supplements[1].optional).toBe(true);
     expect(r.bodyweight).toEqual([{ date: '2026-01-15', weight: 75 }]);
   });
@@ -39,7 +39,7 @@ describe('setup prompt', () => {
     expect(off.settings.trackDiet).toBe(false);
     expect(off.settings.targets).toEqual(base.targets);
     expect(applyConfig(off.settings, {}).settings.trackDiet).toBe(false);
-    expect(applyConfig(base, { trackDiet: 'no' }).warnings).toEqual(['Ignored "trackDiet": use true or false.']);
+    expect(() => applyConfig(base, { trackDiet: 'no' })).toThrow('trackDiet should be true or false.');
   });
   it('flags unknown fields', () => {
     expect(applyConfig(base, { targetz: {} }).warnings).toEqual(['Ignored unknown field "targetz".']);

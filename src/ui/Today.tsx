@@ -12,6 +12,7 @@ import { fmtDate, daysBetween, parseISODate } from '../logic/dates';
 import { skipDay } from '../logic/cycle';
 import { fmtNum } from '../logic/validate';
 import { shortLabel } from '../logic/splits';
+import { RestGraphic } from './FormAnimation';
 import { NumField, pushSheet, closeSheet, popSheet, toast, confirmDialog } from './common';
 import { startRest } from './timer';
 import { openBank, openExerciseDetail, openQuickAdd } from './Bank';
@@ -57,7 +58,7 @@ export function TodayView(props: { goSettings: () => void }) {
         </button>
         <div class="row between">
           <span class="over small">Day {idx + 1} of {n}{overridden ? ' · doing a different day' : ''}</span>
-          <label class="pill">
+          {!isRest && <label class="pill">
             <span class="muted">Gym</span>
             <select value={session.profile} aria-label="Gym profile" onChange={e => {
               const p = (e.target as HTMLSelectElement).value;
@@ -66,7 +67,7 @@ export function TodayView(props: { goSettings: () => void }) {
               {[...new Set([...st.settings.gymProfiles, session.profile])].map(p => <option key={p} value={p}>{p}</option>)}
             </select>
             <Icon name="chevronDown" size={14} class="muted" />
-          </label>
+          </label>}
         </div>
       </div>
 
@@ -87,24 +88,18 @@ export function TodayView(props: { goSettings: () => void }) {
         </button>
       )}
 
-      {session.completed && (
+      {session.completed && !isRest && (
         <div class="done-card">
           <Icon name="check" size={26} class="icon" stroke={2.2} />
           <div class="grow">
-            <div class="serif" style={{ fontSize: '1.15rem' }}>{isRest ? 'Rest day done' : 'Workout complete'}</div>
-            <div class="muted small">{isRest ? 'Cycle moved on.' : `${doneSets} sets logged. Cycle moved on.`}</div>
+            <div class="serif" style={{ fontSize: '1.15rem' }}>Workout complete</div>
+            <div class="muted small">{doneSets} sets logged. Cycle moved on.</div>
           </div>
-          {!isRest && <button class="btn sm" onClick={() => reopenSession(session)}>Reopen</button>}
+          <button class="btn sm" onClick={() => reopenSession(session)}>Reopen</button>
         </div>
       )}
 
-      {isRest && !session.completed && (
-        <div class="panel stack" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 20px' }}>
-          <h2>Rest day</h2>
-          <div class="dim small">Recover, eat well, sleep. Tap below to move the cycle on.</div>
-          <button class="btn primary" onClick={() => completeSession(session).then(() => toast('Rest day done'))}>Mark rest day done</button>
-        </div>
-      )}
+      {isRest && <RestGraphic />}
 
       {!isRest && (
         <section class="section">

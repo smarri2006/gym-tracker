@@ -46,9 +46,7 @@ describe('gender in config', () => {
     expect(applyConfig(base, { gender: 'Female' }).settings.gender).toBe('female');
     expect(parseGender(' woman ')).toBe('female');
     expect(parseGender('M')).toBe('male');
-    const r = applyConfig({ ...base, gender: 'female' }, { gender: 'other' });
-    expect(r.settings.gender).toBe('female');
-    expect(r.warnings).toEqual(['Ignored "gender": use "male" or "female".']);
+    expect(() => applyConfig({ ...base, gender: 'female' }, { gender: 'other' })).toThrow('gender should be "male" or "female".');
     expect(applyConfig({ ...base, gender: 'female' }, {}).settings.gender).toBe('female');
   });
 });

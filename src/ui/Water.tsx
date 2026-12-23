@@ -1,6 +1,7 @@
 import { useStore, waterDayOn } from '../store';
-import { barGlasses, glassFill, goalGlass, tapWater, toGlasses, toOz, waterGoal, type WaterDay } from '../logic/water';
+import { barGlasses, glassFill, goalGlass, toGlasses, toOz, waterGoal, type WaterDay } from '../logic/water';
 import { fmtNum } from '../logic/validate';
+import { haptic } from './common';
 import { Icon } from './icons';
 
 const DAY_LABEL: Record<WaterDay, string> = { rest: 'rest day', training: 'training day', default: '' };
@@ -9,7 +10,7 @@ const PER_ROW = 12;
 const FULL_Y = 7, EMPTY_Y = 31;
 
 /** Glasses drunk on a date: a row of glasses that fill up, with the day's goal marked under one of them. */
-export function WaterCard(props: { date: string; ml: number; onChange: (ml: number) => void; goSettings: () => void }) {
+export function WaterCard(props: { date: string; ml: number; onTap: (dir: 1 | -1) => void; goSettings: () => void }) {
   const { water: w, targets } = useStore().settings;
   const kind = waterDayOn(props.date);
   const goal = waterGoal(w, kind, targets.waterGoalMl);
@@ -20,6 +21,7 @@ export function WaterCard(props: { date: string; ml: number; onChange: (ml: numb
   const left = goal === null ? null : Math.round((goal - n) * 10) / 10;
   const unit = (x: number) => (x === 1 ? 'glass' : 'glasses');
   const tapMl = fmtNum(w.step * w.glassMl, 0);
+  const tap = (dir: 1 | -1) => { haptic(); props.onTap(dir); };
   const openSettings = () => {
     props.goSettings();
     setTimeout(() => document.getElementById('water-settings')?.scrollIntoView({ block: 'center' }), 50); // once Settings has rendered
@@ -29,15 +31,15 @@ export function WaterCard(props: { date: string; ml: number; onChange: (ml: numb
       <span class="label">Water</span>
       <div class="panel water">
         <div class="row between">
-          <button class="icon-btn filled" disabled={props.ml <= 0} onClick={() => props.onChange(tapWater(props.ml, -1, w))} aria-label={`Remove ${tapMl} ml`}><span style={{ fontSize: '1.3rem' }}>−</span></button>
+          <button class="icon-btn filled" disabled={props.ml <= 0} onClick={() => tap(-1)} aria-label={`Remove ${tapMl} ml`}><span style={{ fontSize: '1.3rem' }}>−</span></button>
           <div class="center" role="status">
-            <div class="serif num" style={{ fontSize: '1.8rem' }}><Icon name="water" size={20} class="water-icon" /> {fmtNum(n)} <span class="muted small">{unit(n)}</span></div>
+            <div class="serif num" style={{ fontSize: '1.8rem' }}><Icon name="water" size={20} class="water-icon" /> {fmtNum(n)} <span class="muted small">of {max} glasses</span></div>
             <div class="muted tiny">{fmtNum(props.ml, 0)} ml{left !== null && (left > 0 ? ` · ${fmtNum(left)} to go` : ' · goal reached')}</div>
           </div>
-          <button class="icon-btn filled accent" onClick={() => props.onChange(tapWater(props.ml, 1, w))} aria-label={`Add ${tapMl} ml`}><Icon name="plus" size={20} /></button>
+          <button class="icon-btn filled accent" onClick={() => tap(1)} aria-label={`Add ${tapMl} ml`}><Icon name="plus" size={20} /></button>
         </div>
         <div class="glasses" role="img" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-          aria-label={`${fmtNum(n)} ${unit(n)}${goal !== null ? `, goal ${fmtNum(goal)}` : ''}`}>
+          aria-label={`${fmtNum(n)} of ${max} glasses${goal !== null ? `, goal ${fmtNum(goal)}` : ''}`}>
           <GlassDefs />
           {Array.from({ length: max }, (_, i) => <Glass key={i} fill={glassFill(n, i)} goal={mark === i} />)}
         </div>

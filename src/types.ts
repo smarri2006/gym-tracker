@@ -86,6 +86,8 @@ export interface Session {
   completed: boolean;
   entries: Entry[];
   source?: 'app' | 'import';
+  /** When it was last changed (ms). An open workout is saved by itself some hours after this. */
+  changedAt?: number;
 }
 
 export interface Macros { kcal: number; proteinG: number }

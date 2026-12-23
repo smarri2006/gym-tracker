@@ -4,7 +4,7 @@ import * as DB from './db';
 import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise, ExercisePrefs, Region, Seed, Session, Settings, SidesMode, Split } from './types';
 import { defaultSettings, applyConfig } from './logic/config';
 import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge';
-import { closeWorkouts, currentDayType, finishDay, passRest, skipDay as skipCycleDay } from './logic/cycle';
+import { closeWorkouts, currentDayType, finishDay, passRest, skipDay as skipCycleDay, workoutDay } from './logic/cycle';
 import { addDays, calendarDay, today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
 import { waterDay, type WaterDay } from './logic/water';
@@ -80,6 +80,7 @@ export async function init(): Promise<void> {
   state.cycle = (await DB.kvGet<CycleState>('cycle')) ?? { index: 0 };
   state.split = cleanSplit(await DB.kvGet('split'), new Set(state.templates.keys())) ?? defaultSplit(seed);
   state.lastBackupAt = (await DB.kvGet<string>('lastBackupAt')) ?? null;
+  state.today = currentDay();
   if (!state.cycle.since) { state.cycle = { ...state.cycle, since: state.today }; await DB.kvSet('cycle', state.cycle); } // saved before rest days passed by themselves
   await closeEarlierDays();
   state.ready = true;
@@ -97,11 +98,16 @@ async function requestPersist() {
   } catch { /* not supported */ }
 }
 
-/** Re-check the dates (the app may stay open past midnight and 3 am). A new workout day closes the ones before it. */
+const currentDay = () => workoutDay(state.cycle, [...state.sessions.values()], today(), Date.now());
+
+/**
+ * Re-check the dates (the app may stay open past midnight and 3 am). A workout still going keeps its day, so a late
+ * session is never split across two dates. Once it is finished, or left alone for a few hours, the new day starts.
+ */
 export function refreshToday() {
   const c = calendarDay();
   if (c !== state.dietToday) { state.dietToday = c; notify(); }
-  const t = today();
+  const t = currentDay();
   if (t === state.today) return;
   state.today = t;
   void closeEarlierDays();
@@ -118,8 +124,10 @@ async function closeEarlierDays() {
   const changed = cycle !== state.cycle;
   state.cycle = cycle;
   const rests = rested.filter(d => { const s = state.sessions.get(d); return !s || (s.dayType === REST && !s.completed); }).map(restSession);
-  const days = [...finished, ...rests];
-  for (const s of days) state.sessions.set(s.date, s);
+  // in place: a form still open on the workout must not save it as unfinished again
+  const saved = finished.map(s => Object.assign(state.sessions.get(s.date)!, { completed: true }));
+  for (const s of rests) state.sessions.set(s.date, s);
+  const days = [...saved, ...rests];
   if (changed) await DB.kvSet('cycle', cycle);
   if (days.length) await DB.putMany('sessions', structuredClone(days));
 }
@@ -251,10 +259,11 @@ export function dayChoices(): string[] {
 
 export async function setOverride(dayType: string | null) {
   const s = state.sessions.get(state.today), wasOff = !!s?.completed && s.dayType === REST;
+  dropUnstartedToday(true); // also a day off, to train after all
+  refreshToday();
   // doing the next day after all on a day off: finishing it has to move the cycle on
   state.cycle = dayType ? { ...state.cycle, override: { date: state.today, dayType } } : { index: state.cycle.index, since: wasOff ? state.today : state.cycle.since };
   await DB.kvSet('cycle', state.cycle);
-  dropUnstartedToday(true); // also a day off, to train after all
   notify();
 }
 
@@ -283,6 +292,7 @@ export function todaySession(): Session {
 }
 
 export async function saveSession(s: Session) {
+  s.changedAt = Date.now();
   state.sessions.set(s.date, s);
   await DB.put('sessions', structuredClone(s));
   notify();
@@ -383,7 +393,7 @@ export function waterDayOn(date: string): WaterDay {
   const s = state.sessions.get(date);
   if (s && (s.completed || hasLoggedWork(s))) return waterDay(s.dayType, s.entries.map(e => e.exerciseId), state.exercises);
   if (date !== state.today && date !== state.dietToday) return waterDay(null, [], state.exercises);
-  // from midnight to 3 am this is the next day: count on today's workout being saved
+  // while a workout runs past midnight this is the next day: count on that workout being saved
   const closed = closeWorkouts(state.split.days, state.cycle, [...state.sessions.values()], date).state;
   const planned = currentDayType(state.split.days, passRest(state.split.days, closed, date).state, date);
   return waterDay(planned, state.templates.get(planned)?.main ?? [], state.exercises);

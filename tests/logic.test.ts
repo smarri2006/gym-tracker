@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, closeWorkouts, currentDayType, finishDay, passRest, skipDay } from '../src/logic/cycle';
+import { advance, closeWorkouts, currentDayType, finishDay, LEFT_AFTER_MS, passRest, skipDay, workoutDay } from '../src/logic/cycle';
 import { parseField, cleanNumber, fmtNum } from '../src/logic/validate';
 import { movingAverage, weeklyChange } from '../src/logic/bodyweight';
 import { setFlags, suggestBump } from '../src/logic/safety';
@@ -71,6 +71,19 @@ describe('cycle', () => {
     expect(closeWorkouts(cycle, at, [day('2026-01-05', [empty])], '2026-02-01')).toEqual({ state: at, finished: [] });
     expect(closeWorkouts(cycle, at, [day('2026-01-05', [set(20, 8)])], '2026-01-05').finished).toEqual([]); // still today
     expect(closeWorkouts(cycle, at, [day('2025-12-01', [set(20, 8)]), day('2026-01-04', [set(20, 8)], true)], '2026-01-06')).toEqual({ state: at, finished: [] });
+  });
+  it('stays on a workout that is still going past the end of its day', () => {
+    const at = { index: 0, since: '2026-01-03' }, now = 1_800_000_000_000;
+    const open = (date: string, ago?: number, completed = false) => ({ ...session(date, [['pec_dec', [set(20, 8)]]]), completed, changedAt: ago === undefined ? undefined : now - ago });
+    const day = (...list: ReturnType<typeof open>[]) => workoutDay(at, list, '2026-01-06', now);
+    expect(day(open('2026-01-05', 60_000))).toBe('2026-01-05');
+    expect(day(open('2026-01-05', LEFT_AFTER_MS - 1))).toBe('2026-01-05');
+    expect(day(open('2026-01-05', LEFT_AFTER_MS))).toBe('2026-01-06'); // left
+    expect(day(open('2026-01-05', -9 * LEFT_AFTER_MS))).toBe('2026-01-06'); // the clock was wrong
+    expect(day(open('2026-01-05'))).toBe('2026-01-06'); // from before changes were timed
+    expect(day(open('2026-01-05', 60_000, true))).toBe('2026-01-06'); // finished
+    expect(day(open('2025-12-20', 60_000))).toBe('2026-01-06'); // an old one, just edited
+    expect(day()).toBe('2026-01-06');
   });
   it('saves a reopened workout again without moving on twice', () => {
     const after = { index: 1, since: '2026-01-06' };

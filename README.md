@@ -61,11 +61,11 @@ folder or named by `PRIVATE_CONFIG=/path/to/it`, that none of its values appear 
   weight-bump hint when every set hits the cap.
 - **Diet**: checklist grouped by meal, with items you tick (`"type": "check"`) and items you count by
   the piece (`"type": "counter"`, with − and + and no upper limit). `"optional": true` keeps an item
-  out of the required total; `"assumed": true` tags a rough credit for food you can't track exactly.
-  The panel at the top shows required, optional, free entry and combined totals and what's left to
-  your targets; marks on the bars show where the day ends with everything required done, and with the
-  suggested optional items too. Also supplements, per-sitting caps on ticked items, editable past days
-  and a streak. The diet day changes at midnight (the workout day at 3 am).
+  out of the required count; `"assumed": true` tags a rough credit for food you can't track exactly.
+  Rings at the top show calories and protein against your targets. Optional items have their own
+  section after the meals, and "Add a meal" under it is for the odd meal you type in by hand. Also
+  supplements, per-sitting caps on ticked items, editable past days and a streak. The diet day changes
+  at midnight (the workout day at 3 am).
 - **Water**: a row of glasses in the Diet tab that fill up with − and + (one standard glass, 300 ml by
   default, per tap), with the day's goal marked. Rest, training and other (cardio-only) days can have their own goal. Set the glass size and
   goals in Settings, or with `waterTracker` in the config (see `my-config.example.json`).

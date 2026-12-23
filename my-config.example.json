@@ -29,7 +29,6 @@
       { "id": "crackers", "type": "counter", "meal": "snack", "label": "Sample crackers", "unit": "cracker", "step": 1, "perUnit": { "kcal": 15.5, "proteinG": 0.4 }, "suggestedDaily": 10, "optional": true },
       { "id": "dried_fruit", "type": "counter", "meal": "snack", "label": "Sample dried fruit", "unit": "half", "step": 1, "perUnit": { "kcal": 21.4, "proteinG": 0.64 }, "suggestedDaily": 10, "optional": true }
     ],
-    "freeEntryMeals": ["lunch", "dinner"],
     "supplements": [
       { "id": "multi", "label": "Sample multivitamin" },
       { "id": "fish_oil", "label": "Sample oil", "optional": true }

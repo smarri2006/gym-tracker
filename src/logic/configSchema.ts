@@ -80,7 +80,6 @@ const CONFIG = shape({
   importRules: shape({ profileByDate: list(shape({ profile: string, from: date, until: date }, ['profile'])), skipUndatedRows: bool }),
   dietChecklist: shape({
     items: list(dietItem, { uniqueIds: true }),
-    freeEntryMeals: list(string),
     supplements: list(shape({ id: string, label: string, optional: bool }, ['id', 'label']), { uniqueIds: true })
   }),
   bodyweight: shape({

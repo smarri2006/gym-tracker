@@ -23,9 +23,12 @@ describe('config schema', () => {
         { id: 'a', type: 'check', label: 'A', meal: 'other', kcal: 10, proteinG: 1 },
         { id: 'b', type: 'counter', label: 'B', meal: 'other', unit: 'piece', step: 1, perUnit: { kcal: 5.5, proteinG: 0.2 }, suggestedDaily: null }
       ],
-      supplements: [], freeEntryMeals: ['lunch', 'dinner']
+      supplements: []
     });
     expect(r.targets).toEqual(base.targets);
+  });
+  it('still reads older configs that list free entry meals', () => {
+    expect(applyConfig(base, { dietChecklist: { items: [ok], freeEntryMeals: ['lunch'] } }).settings.diet).toEqual({ items: [{ ...ok, type: 'check', meal: 'other' }], supplements: [] });
   });
   it('names each field that is wrong', () => {
     expect(configProblems({ targets: { calories: 'lots', proteinG: -3 } })).toEqual([

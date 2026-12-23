@@ -17,7 +17,7 @@ const settings = {
   ...defaultSettings(seed.defaultTargets.ranges, seed.defaultTargets.optionalRegions),
   weightUnit: 'kg' as const, bodyweightUnit: 'kg' as const,
   targets: { calories: 2500, proteinG: 150, waterGoalMl: null },
-  diet: { items: [{ id: 'oats', meal: 'breakfast', label: 'Oats', kcal: 2500, proteinG: 150 }], freeEntryMeals: [], supplements: [] },
+  diet: { items: [{ id: 'oats', meal: 'breakfast', label: 'Oats', kcal: 2500, proteinG: 150 }], supplements: [] },
   weeklyGainThreshold: 0.5
 };
 const day = (date: string, ate: boolean): DietDay => ({ date, checked: { oats: ate }, free: ate ? {} : { lunch: { text: 'x', kcal: 1200, proteinG: 60 } }, supplements: {}, sittings: {}, waterMl: 0 });

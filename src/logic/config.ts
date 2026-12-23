@@ -11,7 +11,7 @@ export function defaultSettings(ranges: Record<string, [number, number]>, option
     gymProfiles: ['Default'],
     activeProfile: 'Default',
     importRules: { profileByDate: [], skipUndatedRows: true },
-    diet: { items: [], freeEntryMeals: ['lunch', 'dinner'], supplements: [] },
+    diet: { items: [], supplements: [] },
     bodyweightUnit: 'lb',
     weightUnit: 'lb',
     distanceUnit: 'km',
@@ -121,8 +121,7 @@ export function applyConfig(current: Settings, raw: unknown): ConfigResult {
       const o = obj(sp); const id = str(o?.id); const label = str(o?.label);
       if (o && id && label) supps.push({ id, label, optional: o.optional === true });
     }
-    const free = Array.isArray(dc.freeEntryMeals) ? dc.freeEntryMeals.map(str).filter((x): x is string => !!x) : s.diet.freeEntryMeals;
-    s.diet = { items, supplements: supps, freeEntryMeals: free };
+    s.diet = { items, supplements: supps };
   }
 
   const bw: BodyweightEntry[] = [];

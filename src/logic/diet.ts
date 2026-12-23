@@ -1,4 +1,4 @@
-import type { CounterItem, DietDay, DietItem, Macros, Settings } from '../types';
+import type { CounterItem, DietDay, DietItem, FreeEntry, Macros, Settings } from '../types';
 import { addDays } from './dates';
 
 export function emptyDietDay(date: string): DietDay {
@@ -43,19 +43,17 @@ export function dietTotals(day: DietDay, items: DietItem[]): DietTotals {
   return { required, optional, free, combined: add(add(required, optional), free) };
 }
 
-/** Where the day ends up: with everything required done, and with the suggested optional items too. Free entries count in both. */
-export function dietPlan(day: DietDay, items: DietItem[]): { required: Macros; withOptional: Macros } {
-  const most = (i: DietItem): Macros => { const a = eaten(day, i), b = planned(i); return { kcal: Math.max(a.kcal, b.kcal), proteinG: Math.max(a.proteinG, b.proteinG) }; };
-  const required = add(dietTotals(day, items).free, sum(items.filter(i => !i.optional).map(most)));
-  return { required, withOptional: add(required, sum(items.filter(i => i.optional).map(most))) };
+/** Meals typed in by hand that day, in the order they were added. Older days may have some under "lunch" or "dinner". */
+export function addedMeals(day: DietDay): { key: string; name: string; entry: FreeEntry }[] {
+  return Object.entries(day.free)
+    .filter(([, f]) => f.text.trim() || f.kcal !== null || f.proteinG !== null)
+    .map(([key, entry]) => ({ key, name: entry.text.trim() || mealLabel(key), entry }));
 }
-
-/** Target minus what was eaten: negative when over, null without a target. */
-export function remaining(total: Macros, targets: Pick<Settings['targets'], 'calories' | 'proteinG'>): { kcal: number | null; proteinG: number | null } {
-  return {
-    kcal: targets.calories == null ? null : targets.calories - total.kcal,
-    proteinG: targets.proteinG == null ? null : targets.proteinG - total.proteinG
-  };
+/** A key for the next added meal, not used yet that day. */
+export function newMealKey(day: DietDay): string {
+  let n = 1;
+  while (day.free[`meal_${n}`]) n++;
+  return `meal_${n}`;
 }
 
 /** Was any food logged that day? */

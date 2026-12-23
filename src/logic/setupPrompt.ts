@@ -18,7 +18,6 @@ export const EXAMPLE_CONFIG = {
       { id: 'strawberries', type: 'counter', meal: 'snack', label: 'Strawberries', unit: 'strawberry', step: 1, perUnit: { kcal: 4, proteinG: 0.1 }, suggestedDaily: 8, optional: true },
       { id: 'canteen_lunch', type: 'check', meal: 'lunch', label: 'Canteen lunch, rough guess', kcal: 600, proteinG: 25, assumed: true }
     ],
-    freeEntryMeals: ['lunch', 'dinner'],
     supplements: [{ id: 'creatine', label: 'Creatine 5 g' }, { id: 'vitamin_d', label: 'Vitamin D', optional: true }]
   },
   bodyweight: { unit: 'kg', weeklyGainThreshold: 0.5, entries: [{ date: '2026-01-15', weight: 75 }] }
@@ -48,9 +47,8 @@ Ask me about:
 9. (diet) What I eat on a normal day, meal by meal. For each regular food: a short label, its meal, and kcal and protein (g) per serving. Estimate the numbers for me and let me correct them. Each food is one of two types:
    - "check": eaten or not, with fixed kcal and protein.
    - "counter": something I count by the piece and have a varying amount of. Give perUnit (kcal and protein of one piece), the unit in singular, and suggestedDaily if I aim for a number. There is no upper limit.
-   Also ask which foods are extras: "optional": true keeps them out of the required total. For a meal I can't track exactly, add a cautious estimate with "assumed": true. If I want a limit on how much of a "check" food I have at once, add maxPerSitting.
-10. (diet) Which meals I'd rather type in each day instead of ticking from a list.
-11. (diet) Supplements I take, and which of them are optional.
+   Also ask which foods are extras: "optional": true puts them in their own section and keeps them out of the required count. For a meal I can't track exactly, add a cautious estimate with "assumed": true. If I want a limit on how much of a "check" food I have at once, add maxPerSitting.
+10. (diet) Supplements I take, and which of them are optional.
 
 Then reply with the whole config in one \`\`\`json code block. Follow this format exactly:
 - Use only the keys in the example below. Leave out any section I skipped; for workouts only, leave out "targets", "waterTracker" and "dietChecklist".

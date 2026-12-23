@@ -132,6 +132,8 @@ const seatedPress = (pitch: number, from: V3, to: V3, kind: 'machine' | 'dumbbel
 function lying(hands: (p: number) => V3, hint: V3 = [0, -1, 0.6]): (p: number) => Pose {
   return p => ({ hip: O, pitch: -90, armR: reach(hands(p), hint), legR: reach([62, -82, 34], [0.6, 1, 0.1]) });
 }
+/** Torso lean on the rest day lounger. */
+const LOUNGE = -52;
 const flatBench = (k: Skeleton, b: Builder) => bench(b, -198, 26, -21, lowest(k));
 
 const plank = (beta: number) => {
@@ -218,6 +220,25 @@ export const MOTIONS = {
     cam: { yaw: 48, pitch: 8 }, period: 3,
     pose: p => { const S = SH(O, 4); return { hip: O, pitch: 4, ...STAND, armR: reach(mix(at(S, 18, -88, 96), at(S, 80, 22, 12), p), [-0.2, -0.6, 0.6]) }; },
     props: (k, b) => { const S = SH(O, 4); for (const [i, a] of k.arms.entries()) cable(b, grip(a), at(S, -30, -300, i ? -175 : 175)); bodyFloor(b, k); }
+  },
+  /** Not an exercise: the rest day graphic. Lying back on a lounger, hands behind the head, one foot swaying. */
+  lounge: {
+    cam: { yaw: 32, pitch: 14 }, period: 4,
+    pose: p => {
+      const u: V3 = [Math.sin(rad(LOUNGE)), Math.cos(rad(LOUNGE)), 0], f: V3 = [Math.cos(rad(LOUNGE)), -Math.sin(rad(LOUNGE)), 0];
+      const nape = add(add(mul(u, 164), mul(f, -4)), [0, 0, 16]);
+      return {
+        hip: O, pitch: LOUNGE, head: 8, armR: reach(nape, [-0.35, 0.5, 1]), handR: dir(-0.3, 0.2, -1),
+        legR: bones(dir(1, -0.06, 0.06), dir(1, -0.03, -0.02)), footR: dir(0.25 + 0.3 * p, 1, 0.25),
+        legL: bones(dir(0.72, 0.72, -0.1), dir(0.42, -1, -0.02)), footL: dir(1, -0.1, 0)
+      };
+    },
+    props: (_, b) => {
+      backrest(b, O, LOUNGE, -0.02, 1.5, 30);
+      b.beam([-14, -30, 0], [214, -30, 0], 36, 12, 'pad', { layer: 0, bias: -60 });
+      for (const x of [-4, 196]) b.beam([x, -36, 0], [x, -84, 0], 28, 8);
+      floor(b, -84, -180, 250);
+    }
   },
   db_fly: {
     cam: { yaw: 50, pitch: 26 }, period: 3,

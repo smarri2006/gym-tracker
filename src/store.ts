@@ -4,14 +4,14 @@ import * as DB from './db';
 import type { BodyweightEntry, CycleState, DayTemplate, DietDay, Entry, Exercise, ExercisePrefs, Region, Seed, Session, Settings, SidesMode, Split } from './types';
 import { defaultSettings, applyConfig } from './logic/config';
 import { mergeExercises, mergeTemplates, seedTemplate } from './logic/seedMerge';
-import { advance, currentDayType, skipDay as skipCycleDay } from './logic/cycle';
-import { calendarDay, today } from './logic/dates';
+import { advance, currentDayType, passRest, skipDay as skipCycleDay } from './logic/cycle';
+import { addDays, calendarDay, today } from './logic/dates';
 import { emptyDietDay } from './logic/diet';
 import { waterDay, type WaterDay } from './logic/water';
 import { newEntry, resizeUnstarted } from './logic/sets';
 import { renameInSettings } from './logic/gyms';
 import { defaultSide, sideGroup, sidesMode } from './logic/sides';
-import { cleanSplit, defaultSplit, editRotation, newDayId, presetSplit, splitDays, type Preset, type RotationEdit } from './logic/splits';
+import { REST, cleanSplit, defaultSplit, editRotation, newDayId, presetSplit, splitDays, type Preset, type RotationEdit } from './logic/splits';
 import type { HistoryPlan, PlanContext, PromptContext } from './logic/historyImport';
 import type { ProgressContext } from './logic/progressPrompt';
 
@@ -80,6 +80,8 @@ export async function init(): Promise<void> {
   state.cycle = (await DB.kvGet<CycleState>('cycle')) ?? { index: 0 };
   state.split = cleanSplit(await DB.kvGet('split'), new Set(state.templates.keys())) ?? defaultSplit(seed);
   state.lastBackupAt = (await DB.kvGet<string>('lastBackupAt')) ?? null;
+  if (!state.cycle.since) { state.cycle = { ...state.cycle, since: state.today }; await DB.kvSet('cycle', state.cycle); } // saved before rest days passed by themselves
+  await passRestDays();
   state.ready = true;
   notify();
   requestPersist();
@@ -107,7 +109,21 @@ export function refreshToday() {
   const s = state.sessions.get(state.today);
   if (s && !s.completed && hasLoggedWork(s)) return;
   state.today = t;
+  void passRestDays();
   notify();
+}
+
+/** Move the cycle past rest days that are over, and keep each one in the history as rest. */
+async function passRestDays() {
+  const { state: cycle, rested } = passRest(state.split.days, state.cycle, state.today);
+  if (cycle === state.cycle) return;
+  state.cycle = cycle;
+  const days = rested
+    .filter(d => { const s = state.sessions.get(d); return !s || (s.dayType === REST && !s.completed); })
+    .map((date): Session => ({ date, dayType: REST, profile: state.settings.activeProfile, completed: true, entries: [], source: 'app' }));
+  for (const s of days) state.sessions.set(s.date, s);
+  await DB.kvSet('cycle', cycle);
+  if (days.length) await DB.putMany('sessions', days);
 }
 
 // ---------- settings ----------
@@ -198,7 +214,9 @@ function dropUnstartedToday() {
 }
 export async function saveSplit(split: Split, index = state.cycle.index) {
   state.split = split;
-  state.cycle = { ...state.cycle, index };
+  const { since } = state.cycle;
+  // a position kept from earlier days counts from today, in case it is a rest day now
+  state.cycle = { ...state.cycle, index, since: since && since > state.today ? since : state.today };
   await DB.kvSet('split', split);
   await DB.kvSet('cycle', state.cycle);
   dropUnstartedToday();
@@ -234,7 +252,7 @@ export function dayChoices(): string[] {
 }
 
 export async function setOverride(dayType: string | null) {
-  state.cycle = dayType ? { ...state.cycle, override: { date: state.today, dayType } } : { index: state.cycle.index };
+  state.cycle = dayType ? { ...state.cycle, override: { date: state.today, dayType } } : { index: state.cycle.index, since: state.cycle.since };
   await DB.kvSet('cycle', state.cycle);
   const s = state.sessions.get(state.today);
   if (s && !s.completed && !hasLoggedWork(s)) { state.sessions.delete(s.date); await DB.del('sessions', s.date); }
@@ -279,7 +297,7 @@ export async function deleteSession(date: string) {
 
 export async function completeSession(s: Session) {
   await saveSession({ ...s, completed: true });
-  state.cycle = advance(state.split.days, state.cycle, s.dayType);
+  state.cycle = { ...advance(state.split.days, state.cycle, s.dayType), since: addDays(state.today, 1) };
   await DB.kvSet('cycle', state.cycle);
   notify();
   refreshToday(); // a workout that ran past the day switch: move on to the new day now
@@ -289,15 +307,16 @@ export async function reopenSession(s: Session) { await saveSession({ ...s, comp
 
 /** Skip today's day without logging it: the cycle moves on and today shows the next day. */
 export async function skipToday() {
-  state.cycle = skipCycleDay(state.split.days, state.cycle, state.today);
+  state.cycle = { ...skipCycleDay(state.split.days, state.cycle, state.today), since: state.today };
   await DB.kvSet('cycle', state.cycle);
   dropUnstartedToday();
   notify();
 }
 
 export async function setCycleIndex(index: number) {
-  state.cycle = { index };
+  state.cycle = { index, since: state.today };
   await DB.kvSet('cycle', state.cycle);
+  dropUnstartedToday();
   notify();
 }
 
@@ -358,7 +377,7 @@ export function waterDayOn(date: string): WaterDay {
   const s = state.sessions.get(date);
   if (s && (s.completed || hasLoggedWork(s))) return waterDay(s.dayType, s.entries.map(e => e.exerciseId), state.exercises);
   if (date !== state.today && date !== state.dietToday) return waterDay(null, [], state.exercises);
-  const planned = currentDayType(state.split.days, state.cycle, date);
+  const planned = currentDayType(state.split.days, passRest(state.split.days, state.cycle, date).state, date);
   return waterDay(planned, state.templates.get(planned)?.main ?? [], state.exercises);
 }
 export async function saveDietDay(d: DietDay) {

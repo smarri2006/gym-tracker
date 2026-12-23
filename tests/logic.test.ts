@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, currentDayType } from '../src/logic/cycle';
+import { advance, currentDayType, passRest } from '../src/logic/cycle';
 import { parseField, cleanNumber, fmtNum } from '../src/logic/validate';
 import { movingAverage, weeklyChange } from '../src/logic/bodyweight';
 import { setFlags, suggestBump } from '../src/logic/safety';
@@ -43,6 +43,28 @@ describe('cycle', () => {
     const st = { index: 0, override: { date: '2026-01-01', dayType: 'legs' } };
     expect(currentDayType(cycle, st, '2026-01-01')).toBe('legs');
     expect(currentDayType(cycle, st, '2026-01-02')).toBe('chest_back');
+  });
+  it('moves past a rest day by itself once it is over', () => {
+    const rest = { index: 7, since: '2026-01-08' };
+    expect(passRest(cycle, rest, '2026-01-08').state).toBe(rest);
+    expect(passRest(cycle, rest, '2026-01-07').state).toBe(rest); // finished the workout today, rest is tomorrow
+    expect(passRest(cycle, rest, '2026-01-09')).toEqual({ state: { index: 0, since: '2026-01-09' }, rested: ['2026-01-08'] });
+    expect(passRest(cycle, rest, '2026-01-20')).toEqual({ state: { index: 0, since: '2026-01-09' }, rested: ['2026-01-08'] });
+  });
+  it('takes one day for each rest day in a row, and never skips a workout', () => {
+    const days = ['a', 'rest', 'rest'];
+    expect(passRest(days, { index: 1, since: '2026-01-01' }, '2026-01-02')).toEqual({ state: { index: 2, since: '2026-01-02' }, rested: ['2026-01-01'] });
+    expect(passRest(days, { index: 1, since: '2026-01-01' }, '2026-01-09')).toEqual({ state: { index: 0, since: '2026-01-03' }, rested: ['2026-01-01', '2026-01-02'] });
+    const work = { index: 0, since: '2026-01-01' };
+    expect(passRest(days, work, '2026-02-01').state).toBe(work);
+    expect(passRest(['rest', 'rest'], { index: 0, since: '2026-01-01' }, '2026-02-01').rested).toHaveLength(2);
+  });
+  it('keeps the workout next in line after resting instead of it', () => {
+    const st = { index: 2, since: '2026-01-03', override: { date: '2026-01-05', dayType: 'rest' } };
+    expect(passRest(cycle, st, '2026-01-05').state).toBe(st);
+    expect(passRest(cycle, st, '2026-01-06')).toEqual({ state: { index: 2, since: '2026-01-03' }, rested: ['2026-01-05'] });
+    const trained = { ...st, override: { date: '2026-01-05', dayType: 'legs' } };
+    expect(passRest(cycle, trained, '2026-01-06').rested).toEqual([]);
   });
 });
 

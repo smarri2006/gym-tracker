@@ -184,4 +184,9 @@ export interface Settings {
   configImported: boolean;
 }
 
-export interface CycleState { index: number; override?: { date: string; dayType: string } }
+export interface CycleState {
+  index: number;
+  /** The first date this position is for: the day after a finished workout. Tells when a rest day is over. */
+  since?: string;
+  override?: { date: string; dayType: string };
+}

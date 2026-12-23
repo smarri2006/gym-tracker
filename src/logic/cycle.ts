@@ -1,4 +1,6 @@
 import type { CycleState } from '../types';
+import { addDays } from './dates';
+import { REST } from './splits';
 
 export function currentDayType(cycle: string[], state: CycleState, date: string): string {
   if (state.override && state.override.date === date) return state.override.dayType;
@@ -27,4 +29,26 @@ export function advance(cycle: string[], state: CycleState, doneDayType: string)
  */
 export function skipDay(cycle: string[], state: CycleState, date: string): CycleState {
   return advance(cycle, state, currentDayType(cycle, state, date));
+}
+
+/**
+ * Rest days have nothing to finish, so the cycle moves past them once the day is over, one date per
+ * rest day. Returns the dates that were rest, including a rest day picked instead of a workout, which
+ * leaves that workout next in line. The same state comes back when nothing changed.
+ */
+export function passRest(cycle: string[], state: CycleState, today: string): { state: CycleState; rested: string[] } {
+  const rested = new Set<string>();
+  let s = state;
+  if (s.override && s.override.date < today) {
+    if (s.override.dayType === REST) rested.add(s.override.date);
+    s = { index: s.index, since: s.since };
+  }
+  const n = cycle.length;
+  for (let k = 0; k < n && s.since && s.since < today; k++) { // at most once around
+    const i = ((s.index % n) + n) % n;
+    if (cycle[i] !== REST) break;
+    rested.add(s.since);
+    s = { ...s, index: (i + 1) % n, since: addDays(s.since, 1) };
+  }
+  return { state: s, rested: [...rested] };
 }

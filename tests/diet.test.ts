@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countOf, dietPlan, dietTotals, eaten, emptyDietDay, hasFood, isDone, mostFlexibleItem, overSittings, planned, remaining, stepCount, streak, unitLabel } from '../src/logic/diet';
+import { addedMeals, countOf, dietTotals, eaten, emptyDietDay, hasFood, isDone, mostFlexibleItem, newMealKey, overSittings, planned, stepCount, streak, unitLabel } from '../src/logic/diet';
 import { applyConfig, defaultSettings } from '../src/logic/config';
 import { fmtNum } from '../src/logic/validate';
 import sample from '../my-config.example.json';
@@ -27,34 +27,17 @@ describe('diet totals', () => {
     expect(t.combined.kcal).toBeCloseTo(2207, 6);
     expect(t.combined.proteinG).toBeCloseTo(131.5, 6);
   });
-  it('plans the same totals for a day with nothing logged yet', () => {
-    const p = dietPlan(emptyDietDay('2026-01-01'), items);
-    expect([p.required.kcal, p.withOptional.kcal].map(Math.round)).toEqual([1838, 2207]);
-    expect(p.required.proteinG).toBeCloseTo(121.1, 6);
-    expect(p.withOptional.proteinG).toBeCloseTo(131.5, 6);
-  });
   it('counts assumed items as required once ticked', () => {
     const day = { ...emptyDietDay('2026-01-01'), checked: { lunch_guess: true } };
     expect(items.find(i => i.id === 'lunch_guess')?.assumed).toBe(true);
     expect(dietTotals(day, items).required).toEqual({ kcal: 200, proteinG: 4 });
   });
-  it('adds free entries for lunch and dinner to the combined total and to the plan', () => {
-    const day = fullDay();
-    day.free = { lunch: { text: 'x', kcal: 250, proteinG: 15 }, dinner: { text: '', kcal: 100, proteinG: null } };
+  it('adds meals typed in by hand to the combined total only', () => {
+    const day = { ...fullDay(), free: { meal_1: { text: 'x', kcal: 250, proteinG: 15 }, meal_2: { text: '', kcal: 100, proteinG: null } } };
     const t = dietTotals(day, items);
     expect(t.free).toEqual({ kcal: 350, proteinG: 15 });
+    expect(t.required.kcal).toBeCloseTo(1838, 6);
     expect(t.combined.kcal).toBeCloseTo(2557, 6);
-    expect(dietPlan(day, items).required.kcal).toBeCloseTo(2188, 6);
-  });
-  it('raises the plan when more than suggested was eaten', () => {
-    const day = { ...emptyDietDay('2026-01-01'), counts: { crackers: 20 } };
-    expect(dietPlan(day, items).withOptional.kcal).toBeCloseTo(2207 + 155, 6);
-  });
-  it('says what is left to the targets, or how far over', () => {
-    const r = remaining(dietTotals(fullDay(), items).required, targets);
-    expect(r.kcal).toBeCloseTo(162, 6);
-    expect(r.proteinG).toBeCloseTo(-21.1, 6);
-    expect(remaining({ kcal: 5, proteinG: 5 }, { calories: null, proteinG: null })).toEqual({ kcal: null, proteinG: null });
   });
   it('keeps floats until display', () => {
     const day = { ...emptyDietDay('2026-01-01'), counts: { crackers: 3 } };
@@ -100,6 +83,15 @@ describe('diet days', () => {
     const old: DietItem[] = [{ id: 'x', meal: 'snack', label: 'X', kcal: 90, proteinG: 3 }];
     expect(dietTotals({ ...emptyDietDay('2026-01-01'), checked: { x: true } }, old).required).toEqual({ kcal: 90, proteinG: 3 });
   });
+  it('lists added meals in order, with lunch and dinner entries from older days', () => {
+    const day = { ...emptyDietDay('2026-01-01'), free: {
+      lunch: { text: 'Wrap', kcal: 400, proteinG: 20 }, dinner: { text: ' ', kcal: 300, proteinG: null },
+      snack: { text: '', kcal: null, proteinG: null }, meal_1: { text: '', kcal: 0, proteinG: 5 }
+    } };
+    expect(addedMeals(day).map(m => [m.key, m.name])).toEqual([['lunch', 'Wrap'], ['dinner', 'Dinner'], ['meal_1', 'Meal 1']]);
+    expect(newMealKey(day)).toBe('meal_2');
+    expect(newMealKey(emptyDietDay('2026-01-01'))).toBe('meal_1');
+  });
   it('knows whether food was logged', () => {
     expect(hasFood(emptyDietDay('2026-01-01'))).toBe(false);
     expect(hasFood({ ...emptyDietDay('2026-01-01'), waterMl: 600 })).toBe(false);
@@ -110,7 +102,7 @@ describe('diet days', () => {
     expect(overSittings(day, items)).toEqual([{ label: 'Sample cheese', unit: 'g', max: 40, amount: 55 }]);
   });
   it('counts a streak of days that reach both targets', () => {
-    const settings = { targets, diet: { items, freeEntryMeals: [], supplements: [] } };
+    const settings = { targets, diet: { items, supplements: [] } };
     const days = new Map(['2026-01-08', '2026-01-09'].map(d => [d, fullDay(d)]));
     expect(streak(days, settings, '2026-01-10')).toBe(2);
     expect(streak(days, settings, '2026-01-12')).toBe(0);

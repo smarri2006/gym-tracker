@@ -116,6 +116,7 @@ export interface CounterItem extends DietItemBase {
 export type DietItem = CheckItem | CounterItem;
 export interface Supplement { id: string; label: string; optional?: boolean }
 
+/** A meal typed in by hand ("Add a meal"). */
 export interface FreeEntry { text: string; kcal: number | null; proteinG: number | null }
 
 export interface DietDay {
@@ -161,7 +162,7 @@ export interface Settings {
   gymProfiles: string[];
   activeProfile: string;
   importRules: { profileByDate: ProfileRule[]; skipUndatedRows: boolean };
-  diet: { items: DietItem[]; freeEntryMeals: string[]; supplements: Supplement[] };
+  diet: { items: DietItem[]; supplements: Supplement[] };
   bodyweightUnit: 'lb' | 'kg';
   weightUnit: 'lb' | 'kg';
   distanceUnit: 'km' | 'mi';

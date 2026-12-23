@@ -1,13 +1,13 @@
 import { useState } from 'preact/hooks';
-import type { CounterItem, DietDay, Macros, Settings } from '../types';
+import type { CounterItem, DietDay, DietItem } from '../types';
 import { useStore, dietDay, saveDietDay } from '../store';
-import { countOf, dietPlan, dietTotals, isDone, mealLabel, overSittings, remaining, stepCount, streak, unitLabel, eaten, type DietTotals } from '../logic/diet';
+import { addedMeals, countOf, dietTotals, eaten, isDone, mealLabel, newMealKey, overSittings, stepCount, streak, unitLabel } from '../logic/diet';
 import { tapWater } from '../logic/water';
 import { addDays, fmtDate, parseISODate } from '../logic/dates';
 import { fmtNum } from '../logic/validate';
-import { NumField, haptic } from './common';
+import { NumField, closeSheet, haptic, pushSheet } from './common';
 import { WaterCard } from './Water';
-import { Icon } from './icons';
+import { Icon, Ring } from './icons';
 
 export function DietView(props: { goSettings: () => void }) {
   const st = useStore();
@@ -16,13 +16,13 @@ export function DietView(props: { goSettings: () => void }) {
   const viewing = past ?? today;
   const go = (d: string) => setPast(d < today ? d : null);
   const day = dietDay(viewing);
-  const { items, supplements, freeEntryMeals } = st.settings.diet;
+  const { items, supplements } = st.settings.diet;
   const { targets } = st.settings;
-  const totals = dietTotals(day, items);
+  const totals = dietTotals(day, items).combined;
   const warnings = overSittings(day, items);
   const s = streak(st.diet, st.settings, today);
   const isToday = viewing === today;
-  const required = items.filter(i => !i.optional);
+  const required = items.filter(i => !i.optional), optional = items.filter(i => i.optional);
 
   const update = (fn: (d: DietDay) => void) => { const d = structuredClone(dietDay(viewing)); fn(d); void saveDietDay(d); };
 
@@ -38,7 +38,23 @@ export function DietView(props: { goSettings: () => void }) {
     );
   }
 
-  const meals = [...new Set(items.map(i => i.meal))];
+  const meals = [...new Set(required.map(i => i.meal))];
+  const added = addedMeals(day);
+  const row = (it: DietItem) => it.type === 'counter' ? (
+    <CounterRow key={it.id} item={it} day={day} onStep={dir => update(d => { d.counts = { ...d.counts, [it.id]: stepCount(countOf(d, it), dir, it) }; })} />
+  ) : (
+    <div key={it.id}>
+      <label class={`check-row ${day.checked[it.id] ? 'checked' : ''}`}>
+        <input type="checkbox" checked={!!day.checked[it.id]} onChange={e => update(d => { d.checked[it.id] = (e.target as HTMLInputElement).checked; })} />
+        <span class="item-main">
+          <span class="item-title">{it.label}</span>
+          <span class="muted small num">{kcal(it.kcal)} kcal · {grams(it.proteinG)} g protein</span>
+        </span>
+        {it.assumed && <span class="over small">assumed</span>}
+      </label>
+      {it.maxPerSitting && <SittingLogger day={day} itemId={it.id} unit={it.maxPerSitting.unit} max={it.maxPerSitting.amount} update={update} />}
+    </div>
+  );
   const longDate = parseISODate(viewing).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
@@ -54,11 +70,16 @@ export function DietView(props: { goSettings: () => void }) {
         </div>
       </header>
 
-      <TotalsPanel totals={totals} plan={dietPlan(day, items)} targets={targets} showFree={freeEntryMeals.length > 0} />
+      <div class="rings">
+        <TargetRing label="Calories" value={Math.round(totals.kcal)} target={targets.calories} unit="kcal" />
+        <TargetRing label="Protein" value={Math.round(totals.proteinG * 10) / 10} target={targets.proteinG} unit="g" />
+      </div>
       <div class="row between small">
         <span class="over">{required.filter(i => isDone(day, i)).length} of {required.length} required</span>
         <span class="row gap" style={{ gap: '6px' }}><Icon name="sparkle" size={16} class="accent" /><span class="dim">{s > 0 ? `${s}-day streak on target` : "Hit both targets to start a streak"}</span></span>
       </div>
+
+      {st.settings.showWater && <WaterCard date={viewing} ml={day.waterMl} onTap={dir => update(d => { d.waterMl = tapWater(d.waterMl, dir, st.settings.water); })} goSettings={props.goSettings} />}
 
       {warnings.map((w, i) => (
         <div class="notice warn" key={i}>
@@ -71,46 +92,37 @@ export function DietView(props: { goSettings: () => void }) {
         <section class="section" key={m}>
           <span class="label">{mealLabel(m)}</span>
           <div class="list">
-            {items.filter(i => i.meal === m).map(it => it.type === 'counter' ? (
-              <CounterRow key={it.id} item={it} day={day} onStep={dir => update(d => { d.counts = { ...d.counts, [it.id]: stepCount(countOf(d, it), dir, it) }; })} />
-            ) : (
-              <div key={it.id}>
-                <label class={`check-row ${day.checked[it.id] ? 'checked' : ''}`}>
-                  <input type="checkbox" checked={!!day.checked[it.id]} onChange={e => update(d => { d.checked[it.id] = (e.target as HTMLInputElement).checked; })} />
-                  <span class="item-main">
-                    <span class="item-title">{it.label}</span>
-                    <span class="muted small num">{fmtNum(it.kcal, 0)} kcal · {fmtNum(it.proteinG)} g protein</span>
-                  </span>
-                  <ItemTags item={it} />
-                </label>
-                {it.maxPerSitting && <SittingLogger day={day} itemId={it.id} unit={it.maxPerSitting.unit} max={it.maxPerSitting.amount} update={update} />}
-              </div>
-            ))}
+            {required.filter(i => i.meal === m).map(row)}
           </div>
         </section>
       ))}
 
-      {freeEntryMeals.length > 0 && (
+      {optional.length > 0 && (
         <section class="section">
-          <span class="label">Free entry</span>
-          <div class="stack">
-            {freeEntryMeals.map(m => {
-              const f = day.free[m] ?? { text: '', kcal: null, proteinG: null };
-              const set = (patch: Partial<typeof f>) => update(d => { d.free[m] = { ...f, ...patch }; });
-              return (
-                <div class="panel stack" key={m} style={{ gap: '10px' }}>
-                  <div class="serif" style={{ fontSize: '1.1rem' }}>{mealLabel(m)}</div>
-                  <input class="text" placeholder="What did you eat?" value={f.text} onChange={e => set({ text: (e.target as HTMLInputElement).value })} />
-                  <div class="grid2">
-                    <label class="field">Calories<NumField kind="kcal" value={f.kcal} placeholder="kcal" onChange={n => set({ kcal: n })} /></label>
-                    <label class="field">Protein<NumField kind="protein" value={f.proteinG} placeholder="g" onChange={n => set({ proteinG: n })} /></label>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <span class="label">Optional</span>
+          <div class="list">{optional.map(row)}</div>
         </section>
       )}
+
+      <section class="section">
+        {added.length > 0 && (
+          <>
+            <span class="label">Added meals</span>
+            <div class="list">
+              {added.map(({ key, name, entry }) => (
+                <button class="item" key={key} aria-label={`Edit ${name}`} onClick={() => openMeal(viewing, key)}>
+                  <span class="item-main">
+                    <span class="item-title">{name}</span>
+                    <span class="muted small num">{kcal(entry.kcal ?? 0)} kcal · {grams(entry.proteinG ?? 0)} g protein</span>
+                  </span>
+                  <Icon name="chevronRight" size={18} class="chev" />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <button class="btn outline block" onClick={() => openMeal(viewing, null)}><Icon name="plus" size={18} />Add a meal</button>
+      </section>
 
       {supplements.length > 0 && (
         <section class="section">
@@ -126,77 +138,29 @@ export function DietView(props: { goSettings: () => void }) {
           </div>
         </section>
       )}
-
-      {st.settings.showWater && <WaterCard date={viewing} ml={day.waterMl} onTap={dir => update(d => { d.waterMl = tapWater(d.waterMl, dir, st.settings.water); })} goSettings={props.goSettings} />}
     </div>
   );
 }
 
 const kcal = (n: number) => fmtNum(Math.round(n));
 const grams = (n: number) => fmtNum(Math.round(n * 10) / 10);
-/** What is left to a target, or how far over it is. */
-const left = (n: number | null, show: (n: number) => string) => {
-  if (n === null) return '–';
-  return show(n) === '0' || n > 0 ? show(Math.abs(n)) : `${show(-n)} over`;
-};
 
-function TotalsPanel(props: { totals: DietTotals; plan: { required: Macros; withOptional: Macros }; targets: Settings['targets']; showFree: boolean }) {
-  const { totals: t, plan, targets } = props;
-  const rest = remaining(t.combined, targets);
-  const hasOptional = plan.withOptional.kcal > plan.required.kcal || plan.withOptional.proteinG > plan.required.proteinG;
-  // the target is only drawn when the plan goes past it; otherwise it is the end of the bar
-  const targetInside = (targets.calories ?? Infinity) < plan.withOptional.kcal || (targets.proteinG ?? Infinity) < plan.withOptional.proteinG;
-  const row = (label: string, m: Macros, cls = '') => <tr class={cls}><td>{label}</td><td>{kcal(m.kcal)}</td><td>{grams(m.proteinG)}</td></tr>;
-  const ofTarget = (value: string, target: number | null) => <>{value}{target !== null && <span class="muted"> / {fmtNum(target)}</span>}</>;
+function TargetRing(props: { label: string; value: number; target: number | null; unit: string }) {
+  const pct = props.target ? props.value / props.target : 0;
+  const left = props.target != null ? Math.round((props.target - props.value) * 10) / 10 : null;
   return (
-    <div class="panel totals">
-      <TotalBar label="Calories" unit="kcal" show={kcal} k="kcal" totals={t} plan={plan} target={targets.calories} />
-      <TotalBar label="Protein" unit="g" show={grams} k="proteinG" totals={t} plan={plan} target={targets.proteinG} />
-      <div class="legend muted tiny">
-        <span><i class="sw required" />Required{(t.free.kcal > 0 || t.free.proteinG > 0) && ' + free entry'}</span>
-        {hasOptional && <span><i class="sw optional" />Optional</span>}
-        {targetInside && <span><i class="line" />Target</span>}
-        <span><i class="mark" />All required done</span>
-        {hasOptional && <span><i class="mark optional" />With suggested optional</span>}
+    <div class="ring-card">
+      <div class="ring-wrap">
+        <Ring value={pct} size={116} stroke={8} color={pct >= 0.95 ? 'var(--accent)' : 'var(--accent-hi)'} />
+        <div class="ring-center">
+          <span class="serif big num">{fmtNum(props.value)}</span>
+          <span class="muted tiny">{props.target != null ? `of ${props.target} ${props.unit}` : props.unit}</span>
+        </div>
       </div>
-      <table class="table num">
-        <thead><tr><th></th><th>kcal</th><th>Protein, g</th></tr></thead>
-        <tbody>
-          <tr><td>Required</td><td>{ofTarget(kcal(t.required.kcal), targets.calories)}</td><td>{ofTarget(grams(t.required.proteinG), targets.proteinG)}</td></tr>
-          {row('Optional', t.optional)}
-          {(props.showFree || t.free.kcal > 0 || t.free.proteinG > 0) && row('Free entry', t.free)}
-          {row('Combined', t.combined, 'strong')}
-          {(rest.kcal !== null || rest.proteinG !== null) && <tr class="strong"><td>Remaining to target</td><td>{left(rest.kcal, kcal)}</td><td>{left(rest.proteinG, grams)}</td></tr>}
-        </tbody>
-      </table>
+      <div class="small"><b>{props.label}</b></div>
+      <div class="muted tiny">{left == null ? 'No target set' : left > 0 ? `${fmtNum(left)} ${props.unit} to go` : 'Target reached'}</div>
     </div>
   );
-}
-
-/** Eaten so far against the target. Free entries fill the same part as required items; the marks show where the day would end up. */
-function TotalBar(props: { label: string; unit: string; k: keyof Macros; show: (n: number) => string; totals: DietTotals; plan: { required: Macros; withOptional: Macros }; target: number | null }) {
-  const { k, show, totals: t, plan, target } = props;
-  const full = Math.max(target ?? 0, plan.withOptional[k], 1);
-  const pct = (n: number) => `${Math.min(100, (n / full) * 100)}%`;
-  const solid = t.required[k] + t.free[k];
-  const hasOptional = plan.withOptional[k] > plan.required[k];
-  return (
-    <div class="total-bar">
-      <div class="row between"><b class="small">{props.label}</b><span class="num"><span class="serif big">{show(t.combined[k])}</span><span class="muted small">{target !== null ? ` of ${fmtNum(target)}` : ''} {props.unit}</span></span></div>
-      <div class="track" role="img" aria-label={`${props.label}: ${show(t.combined[k])}${target !== null ? ` of ${fmtNum(target)}` : ''} ${props.unit}. All required done: ${show(plan.required[k])}.${hasOptional ? ` With suggested optional: ${show(plan.withOptional[k])}.` : ''}`}>
-        <span class="fill optional" style={{ width: pct(t.combined[k]) }} />
-        <span class="fill" style={{ width: pct(solid) }} />
-        {target !== null && target < full && <span class="target" style={{ left: pct(target) }} />}
-        {plan.required[k] > 0 && <span class="mark" style={{ left: pct(plan.required[k]) }} />}
-        {hasOptional && <span class="mark optional" style={{ left: pct(plan.withOptional[k]) }} />}
-      </div>
-    </div>
-  );
-}
-
-function ItemTags(props: { item: { optional?: boolean; assumed?: boolean } }) {
-  const { optional, assumed } = props.item;
-  return <>{assumed && <span class="over small">assumed</span>}{optional && <span class="over small">optional</span>}</>;
 }
 
 function CounterRow(props: { item: CounterItem; day: DietDay; onStep: (dir: 1 | -1) => void }) {
@@ -206,16 +170,36 @@ function CounterRow(props: { item: CounterItem; day: DietDay; onStep: (dir: 1 | 
   return (
     <div class="check-row counter" role="group" aria-label={item.label}>
       <span class="item-main">
-        <span class="item-title">{item.label} <ItemTags item={{ assumed: item.assumed }} /></span>
+        <span class="item-title">{item.label}{item.assumed && <span class="over small"> assumed</span>}</span>
         <span class="muted small num">{kcal(m.kcal)} kcal · {grams(m.proteinG)} g protein</span>
-        {(item.optional || item.suggestedDaily !== null) && (
-          <span class="muted tiny">{[item.optional && 'optional', item.suggestedDaily !== null && `suggested ${fmtNum(item.suggestedDaily)}`].filter(Boolean).join(' · ')}</span>
-        )}
+        {item.suggestedDaily !== null && <span class="muted tiny">suggested {fmtNum(item.suggestedDaily)}</span>}
       </span>
       <button class="icon-btn filled" disabled={n <= 0} onClick={() => tap(-1)} aria-label={`Remove ${item.step} ${unitLabel(item.unit, item.step)}`}><span style={{ fontSize: '1.3rem' }}>−</span></button>
       <span class="count" role="status"><span class="serif num">{fmtNum(n)}</span><span class="muted tiny">{unitLabel(item.unit, n)}</span></span>
       <button class="icon-btn filled accent" onClick={() => tap(1)} aria-label={`Add ${item.step} ${unitLabel(item.unit, item.step)}`}><Icon name="plus" size={20} /></button>
     </div>
+  );
+}
+
+/** Type in a meal that isn't on the checklist, or change one (key) already added that day. */
+function openMeal(date: string, key: string | null) {
+  const id = pushSheet(key ? 'Edit meal' : 'Add a meal', () => <MealForm date={date} mealKey={key} onDone={() => closeSheet(id)} />);
+}
+
+function MealForm(props: { date: string; mealKey: string | null; onDone: () => void }) {
+  const [f, setF] = useState(() => (props.mealKey && dietDay(props.date).free[props.mealKey]) || { text: '', kcal: null, proteinG: null });
+  const write = (fn: (d: DietDay) => void) => { const d = structuredClone(dietDay(props.date)); fn(d); void saveDietDay(d); props.onDone(); };
+  const empty = f.kcal === null && f.proteinG === null;
+  return (
+    <form class="stack" onSubmit={e => { e.preventDefault(); if (!empty) write(d => { d.free[props.mealKey ?? newMealKey(d)] = { ...f, text: f.text.trim() }; }); }}>
+      <label class="field">What did you eat?<input class="text" value={f.text} maxLength={80} autoComplete="off" placeholder="Optional" onInput={e => { const text = (e.target as HTMLInputElement).value; setF(x => ({ ...x, text })); }} /></label>
+      <div class="grid2">
+        <label class="field">Calories<NumField kind="kcal" value={f.kcal} placeholder="kcal" onChange={n => setF(x => ({ ...x, kcal: n }))} /></label>
+        <label class="field">Protein<NumField kind="protein" value={f.proteinG} placeholder="g" onChange={n => setF(x => ({ ...x, proteinG: n }))} /></label>
+      </div>
+      <button class="btn primary block" type="submit" disabled={empty}>Save</button>
+      {props.mealKey && <button class="btn danger block" type="button" onClick={() => write(d => { delete d.free[props.mealKey!]; })}>Delete meal</button>}
+    </form>
   );
 }
 

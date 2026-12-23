@@ -30,7 +30,7 @@ describe('setup prompt', () => {
     expect(SETUP_PROMPT).toContain('"I don\'t know" or "suggest one", or skip it');
     expect(SETUP_PROMPT).toContain('ask only for what you need to make a good suggestion');
     expect(SETUP_PROMPT).toMatch(/workouts only, skip the questions marked \(diet\) and set "trackDiet" to false/);
-    expect(SETUP_PROMPT.match(/^\d+\. \(diet\)/gm)).toHaveLength(5);
+    expect(SETUP_PROMPT.match(/^\d+\. \(diet\)/gm)).toHaveLength(4);
   });
   it('reads trackDiet, and keeps diet tracking on by default', () => {
     expect(base.trackDiet).toBe(true);
